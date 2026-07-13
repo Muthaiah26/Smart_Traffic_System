@@ -31,12 +31,15 @@ class TraciController:
     
     def get_vehicle_data(self):
         vehicles = []
-
         for vehicle_id in traci.vehicle.getIDList():
+            x, y = traci.vehicle.getPosition(vehicle_id)
+            lon, lat = traci.simulation.convertGeo(x, y)
             vehicle = {
                 "id": vehicle_id,
-                "x": traci.vehicle.getPosition(vehicle_id)[0],
-                "y": traci.vehicle.getPosition(vehicle_id)[1],
+                "x": x,
+                "y": y,
+                "latitude": lat,
+                "longitude": lon,
                 "speed": traci.vehicle.getSpeed(vehicle_id),
                 "road": traci.vehicle.getRoadID(vehicle_id),
                 "lane": traci.vehicle.getLaneID(vehicle_id),
@@ -44,7 +47,6 @@ class TraciController:
                 "type": traci.vehicle.getTypeID(vehicle_id)
             }
             vehicles.append(vehicle)
-
         return vehicles
 
 
