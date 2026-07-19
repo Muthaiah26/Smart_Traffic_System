@@ -90,8 +90,8 @@ ALERT_COLORS = {
 
 # RGBA fill colors per SUMO vehicle type keyword (case-insensitive match).
 VEHICLE_TYPE_COLORS = {
-    "car": [0, 229, 255, 235],
-    "passenger": [0, 229, 255, 235],
+    "car": [56, 189, 248, 235],        # was [0, 229, 255, 235] -- same as UI accent cyan
+    "passenger": [56, 189, 248, 235],  # matches "car" above
     "bus": [245, 158, 11, 235],
     "truck": [239, 68, 68, 235],
     "motorcycle": [168, 85, 247, 235],

@@ -18,10 +18,27 @@ def render_map():
     response = st.session_state.latest_response
     vehicles = safe_get(response, "vehicles", []) or []
 
-    deck, diag = _build_deck(vehicles)
+    # The map keeps its OWN memory of the last real frame, separate from
+    # whatever else touches `latest_response`. Some stop/cleanup paths
+    # elsewhere reset latest_response but leave metrics history intact
+    # (that's why KPI cards still show numbers while the map used to go
+    # blank) -- this cache makes the map equally durable, so it freezes
+    # on the final traffic state instead of disappearing when STOPPED.
+    #
+    # Heuristic for a genuine Reset (vs. a normal Stop): step_count back
+    # at 0 with no vehicles means the user reset, so we clear the cache
+    # too instead of freezing on stale data from a previous run.
+    if vehicles:
+        st.session_state["_last_valid_vehicles"] = vehicles
+    elif st.session_state.get("step_count", 0) == 0:
+        st.session_state["_last_valid_vehicles"] = []
+
+    effective_vehicles = vehicles if vehicles else st.session_state.get("_last_valid_vehicles", [])
+
+    deck, diag = _build_deck(effective_vehicles)
     st.pydeck_chart(deck, use_container_width=True, height=520)
 
-    _render_diagnostics(vehicles, diag)
+    _render_diagnostics(effective_vehicles, diag, response)
     _render_signal_strip(safe_get(response, "traffic_lights", []) or [])
 
 
@@ -89,34 +106,39 @@ def _build_deck(vehicles):
     center_lat = lat_sum / len(points)
     center_lon = lon_sum / len(points)
 
-    glow_layer = pdk.Layer(
-        "ScatterplotLayer",
-        data=points,
-        get_position="position",
-        get_radius=9,
-        radius_units="pixels",
-        get_fill_color=[0, 229, 255, 90],
-        pickable=False,
-        transitions={
-            "getPosition": {"duration": POLL_INTERVAL_MS, "easing": "linear"},
-        },
-    )
+    # A translucent "glow" halo behind each vehicle only helps readability
+    # when vehicles are sparse. At real junction densities (hundreds of
+    # vehicles), fixed-pixel-radius circles overlap into one solid block
+    # and — critically — the previous cyan glow color was IDENTICAL to the
+    # "car" fill color below, so passenger cars (the majority of any SUMO
+    # mix) were invisible against their own halo. Fixed by using a neutral
+    # white halo instead, and only rendering it at low density.
+    layers = []
+    if len(points) <= 60:
+        glow_layer = pdk.Layer(
+            "ScatterplotLayer",
+            data=points,
+            get_position="position",
+            get_radius=9,
+            radius_units="pixels",
+            get_fill_color=[255, 255, 255, 40],
+            pickable=False,
+        )
+        layers.append(glow_layer)
 
     vehicle_layer = pdk.Layer(
         "PolygonLayer",
         data=points,
         get_polygon="polygon",
         get_fill_color="color",
-        get_line_color=[255, 255, 255, 60],
+        get_line_color=[255, 255, 255, 120],
         line_width_min_pixels=1,
         stroked=True,
         filled=True,
         pickable=True,
         auto_highlight=True,
-        transitions={
-            "getPolygon": {"duration": POLL_INTERVAL_MS, "easing": "linear"},
-        },
     )
+    layers.append(vehicle_layer)
 
     view_state = pdk.ViewState(
         latitude=center_lat, longitude=center_lon, zoom=17, pitch=45, bearing=0
@@ -128,7 +150,7 @@ def _build_deck(vehicles):
     }
 
     deck = pdk.Deck(
-        layers=[glow_layer, vehicle_layer],
+        layers=layers,
         initial_view_state=view_state,
         map_style="dark",
         tooltip=tooltip,
@@ -136,8 +158,31 @@ def _build_deck(vehicles):
     return deck, diag
 
 
-def _render_diagnostics(vehicles, diag):
+def _render_diagnostics(vehicles, diag, response=None):
     """Surfaces a clear, actionable warning in-app instead of a silent blank map."""
+
+    # Case A: backend metrics say vehicles exist, but the `vehicles` array
+    # itself arrived empty. This means the data never got dropped by SUMO/
+    # TraCI (metrics are computed server-side from the full vehicle list) --
+    # something between the backend response and this frontend session is
+    # stripping the `vehicles` key specifically. Most likely culprit:
+    # api_client.py (payload size limit, timeout, or partial parsing).
+    reported_count = safe_get(response, "metrics", {}).get("vehicle_count", 0) if response else 0
+    if diag["total"] == 0 and reported_count and reported_count > 0:
+        with st.expander(
+            f"⚠️ Map diagnostics: backend reports {reported_count} vehicles, "
+            f"but 0 arrived in the vehicles array",
+            expanded=True,
+        ):
+            st.write(
+                "The simulation genuinely has vehicles right now (metrics prove it), "
+                "but the `vehicles` list in this response is empty. This points at "
+                "the HTTP layer between the backend and Streamlit -- check "
+                "`api_client.py` for a payload size limit, timeout, or a parsing "
+                "step that isn't forwarding the `vehicles` key."
+            )
+        return
+
     if diag["total"] == 0:
         return  # nothing to say -- simulation just hasn't produced vehicles yet
 

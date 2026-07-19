@@ -21,13 +21,20 @@ import math
 
 _METERS_PER_DEG_LAT = 111_320.0
 
+# Real-world vehicle dimensions (4.2m car, etc.) render as 1-2 screen pixels
+# at typical junction zoom levels -- technically correct, but invisible.
+# SUMO-GUI itself doesn't draw vehicles at literal real-world scale either;
+# it scales them up for visibility. We do the same here, purely cosmetic,
+# does not affect position accuracy at all (only the polygon's extent).
+_VISUAL_SCALE = 3.5
+
 # (shape, length_m, width_m) per classified vehicle type
 _SHAPES = {
-    "car": ("triangle", 4.2, 1.8),
-    "bus": ("rect", 10.0, 2.6),
-    "truck": ("rect", 8.0, 2.6),
-    "motorcycle": ("triangle", 2.0, 0.9),
-    "default": ("triangle", 3.5, 1.6),
+    "car": ("triangle", 4.2 * _VISUAL_SCALE, 1.8 * _VISUAL_SCALE),
+    "bus": ("rect", 10.0 * _VISUAL_SCALE, 2.6 * _VISUAL_SCALE),
+    "truck": ("rect", 8.0 * _VISUAL_SCALE, 2.6 * _VISUAL_SCALE),
+    "motorcycle": ("triangle", 2.0 * _VISUAL_SCALE, 0.9 * _VISUAL_SCALE),
+    "default": ("triangle", 3.5 * _VISUAL_SCALE, 1.6 * _VISUAL_SCALE),
 }
 
 
@@ -82,4 +89,3 @@ def build_vehicle_polygon(lat, lon, heading_deg, vtype):
     back_right = pt(-length / 2, width / 2)
     back_left = pt(-length / 2, -width / 2)
     return [front_left, front_right, back_right, back_left]
-
