@@ -4,7 +4,6 @@ import traci
 import sumolib
 
 
-
 class TraciController:
 
     def __init__(self, config_path):
@@ -28,41 +27,50 @@ class TraciController:
     def step(self):
 
         traci.simulationStep()
-    
+
     def get_vehicle_data(self):
         vehicles = []
         for vehicle_id in traci.vehicle.getIDList():
-            x, y = traci.vehicle.getPosition(vehicle_id)
-            lon, lat = traci.simulation.convertGeo(x, y)
-            vehicle = {
-                "id": vehicle_id,
-                "x": x,
-                "y": y,
-                "latitude": lat,
-                "longitude": lon,
-                "speed": traci.vehicle.getSpeed(vehicle_id),
-                "road": traci.vehicle.getRoadID(vehicle_id),
-                "lane": traci.vehicle.getLaneID(vehicle_id),
-                "angle": traci.vehicle.getAngle(vehicle_id),
-                "type": traci.vehicle.getTypeID(vehicle_id)
-            }
-            vehicles.append(vehicle)
+            try:
+                x, y = traci.vehicle.getPosition(vehicle_id)
+                lon, lat = traci.simulation.convertGeo(x, y)
+                vehicle = {
+                    "id": vehicle_id,
+                    "x": x,
+                    "y": y,
+                    "latitude": lat,
+                    "longitude": lon,
+                    "speed": traci.vehicle.getSpeed(vehicle_id),
+                    "road": traci.vehicle.getRoadID(vehicle_id),
+                    "lane": traci.vehicle.getLaneID(vehicle_id),
+                    "angle": traci.vehicle.getAngle(vehicle_id),
+                    "type": traci.vehicle.getTypeID(vehicle_id)
+                }
+                vehicles.append(vehicle)
+            except traci.exceptions.TraCIException:
+                # Vehicle departed/arrived between getIDList() and this
+                # query (or a concurrent step raced us). Skip it instead
+                # of letting one stale ID kill the entire frame.
+                continue
         return vehicles
 
 
     def get_traffic_light_data(self):
         lights = []
         for light in traci.trafficlight.getIDList():
-            info = {
-                "id": light,
-                "phase": traci.trafficlight.getPhase(light),
-                "remaining_duration":
-                    traci.trafficlight.getNextSwitch(light)
-                    - traci.simulation.getTime(),
-                "state":
-                    traci.trafficlight.getRedYellowGreenState(light)
-            }
-            lights.append(info)
+            try:
+                info = {
+                    "id": light,
+                    "phase": traci.trafficlight.getPhase(light),
+                    "remaining_duration":
+                        traci.trafficlight.getNextSwitch(light)
+                        - traci.simulation.getTime(),
+                    "state":
+                        traci.trafficlight.getRedYellowGreenState(light)
+                }
+                lights.append(info)
+            except traci.exceptions.TraCIException:
+                continue
         return lights
 
     def get_simulation_stats(self):

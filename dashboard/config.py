@@ -23,7 +23,20 @@ NETWORKS_DIR = os.path.join(SIMULATION_DIR, "networks")
 # ---------------------------------------------------------------------
 
 # run_step() is polled on this cadence while the simulation is RUNNING.
-POLL_INTERVAL_MS = 150          # 100-200ms as required
+POLL_INTERVAL_MS = 700          # was 150ms -- too fast for a 512-vehicle step
+                                 # (6 TraCI round-trips per vehicle) to finish
+                                 # before the next poll fired, causing
+                                 # overlapping requests to race the same
+                                 # TraCI socket and corrupt vehicle queries.
+                                 # Raise further if you still see
+                                 # "Vehicle 'X' is not known" errors.
+
+# Bounded run: the simulation auto-stops after this many steps instead of
+# running indefinitely. At POLL_INTERVAL_MS=700ms, 300 steps ≈ a few
+# minutes of wall-clock demo time -- tune to whatever suits your defense/demo.
+# TODO: wire this to a sidebar "Duration" input (see session_state.py) if
+# you want it user-adjustable per run rather than a fixed constant.
+MAX_SIMULATION_STEPS = 300
 MAX_HISTORY_POINTS = 300        # rolling window kept for the live charts
 
 # ---------------------------------------------------------------------

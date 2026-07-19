@@ -3,9 +3,13 @@ import streamlit as st
 
 from dashboard.utils.formatting import safe_get
 from dashboard.utils.icons import build_vehicle_polygon, classify_vehicle_type
-from dashboard.config import TRAFFIC_LIGHT_STATE_COLORS, VEHICLE_TYPE_COLORS, COLORS
+from dashboard.config import TRAFFIC_LIGHT_STATE_COLORS, VEHICLE_TYPE_COLORS, COLORS, POLL_INTERVAL_MS
 
 _DEFAULT_VIEW = pdk.ViewState(latitude=13.0827, longitude=80.2707, zoom=15, pitch=45, bearing=0)
+
+# Loose bounding box sanity check -- real lon/lat only, not raw SUMO net x/y.
+_LAT_RANGE = (-90.0, 90.0)
+_LON_RANGE = (-180.0, 180.0)
 
 
 def render_map():
@@ -14,9 +18,10 @@ def render_map():
     response = st.session_state.latest_response
     vehicles = safe_get(response, "vehicles", []) or []
 
-    deck = _build_deck(vehicles)
+    deck, diag = _build_deck(vehicles)
     st.pydeck_chart(deck, use_container_width=True, height=520)
 
+    _render_diagnostics(vehicles, diag)
     _render_signal_strip(safe_get(response, "traffic_lights", []) or [])
 
 
@@ -24,16 +29,43 @@ def _vehicle_color(vtype: str):
     return VEHICLE_TYPE_COLORS.get(vtype, VEHICLE_TYPE_COLORS["default"])
 
 
+def _is_valid_latlon(lat, lon):
+    if lat is None or lon is None:
+        return False
+    try:
+        lat, lon = float(lat), float(lon)
+    except (TypeError, ValueError):
+        return False
+    if not (_LAT_RANGE[0] <= lat <= _LAT_RANGE[1]):
+        return False
+    if not (_LON_RANGE[0] <= lon <= _LON_RANGE[1]):
+        return False
+    return True
+
+
 def _build_deck(vehicles):
+    """
+    Returns (deck, diagnostics). diagnostics is a dict describing why
+    points were dropped, so render_map() can surface a clear in-app
+    warning instead of a silently empty map.
+    """
+    diag = {"total": len(vehicles), "valid": 0, "invalid_sample": None}
+
     if not vehicles:
-        return pdk.Deck(layers=[], initial_view_state=_DEFAULT_VIEW, map_style="dark", tooltip=False)
+        return pdk.Deck(layers=[], initial_view_state=_DEFAULT_VIEW, map_style="dark", tooltip=False), diag
 
     points = []
     lat_sum = lon_sum = 0.0
+
     for v in vehicles:
         lat, lon = v.get("latitude"), v.get("longitude")
-        if lat is None or lon is None:
+
+        if not _is_valid_latlon(lat, lon):
+            if diag["invalid_sample"] is None:
+                diag["invalid_sample"] = {"id": v.get("id"), "latitude": lat, "longitude": lon}
             continue
+
+        lat, lon = float(lat), float(lon)
         vtype = classify_vehicle_type(v.get("type", ""))
         heading = v.get("angle", 0) or 0
 
@@ -49,8 +81,10 @@ def _build_deck(vehicles):
         lat_sum += lat
         lon_sum += lon
 
+    diag["valid"] = len(points)
+
     if not points:
-        return pdk.Deck(layers=[], initial_view_state=_DEFAULT_VIEW, map_style="dark", tooltip=False)
+        return pdk.Deck(layers=[], initial_view_state=_DEFAULT_VIEW, map_style="dark", tooltip=False), diag
 
     center_lat = lat_sum / len(points)
     center_lon = lon_sum / len(points)
@@ -59,10 +93,13 @@ def _build_deck(vehicles):
         "ScatterplotLayer",
         data=points,
         get_position="position",
-        get_radius=5,
+        get_radius=9,
         radius_units="pixels",
-        get_fill_color=[0, 229, 255, 45],
+        get_fill_color=[0, 229, 255, 90],
         pickable=False,
+        transitions={
+            "getPosition": {"duration": POLL_INTERVAL_MS, "easing": "linear"},
+        },
     )
 
     vehicle_layer = pdk.Layer(
@@ -76,6 +113,9 @@ def _build_deck(vehicles):
         filled=True,
         pickable=True,
         auto_highlight=True,
+        transitions={
+            "getPolygon": {"duration": POLL_INTERVAL_MS, "easing": "linear"},
+        },
     )
 
     view_state = pdk.ViewState(
@@ -87,12 +127,40 @@ def _build_deck(vehicles):
         "style": {"backgroundColor": "#111927", "color": "#E8EDF5", "fontSize": "12px"},
     }
 
-    return pdk.Deck(
+    deck = pdk.Deck(
         layers=[glow_layer, vehicle_layer],
         initial_view_state=view_state,
         map_style="dark",
         tooltip=tooltip,
     )
+    return deck, diag
+
+
+def _render_diagnostics(vehicles, diag):
+    """Surfaces a clear, actionable warning in-app instead of a silent blank map."""
+    if diag["total"] == 0:
+        return  # nothing to say -- simulation just hasn't produced vehicles yet
+
+    if diag["valid"] == diag["total"]:
+        return  # everything rendered fine, stay quiet
+
+    bad = diag["total"] - diag["valid"]
+    with st.expander(
+        f"⚠️ Map diagnostics: {bad} of {diag['total']} vehicles had invalid coordinates and were skipped",
+        expanded=True,
+    ):
+        st.write(
+            "This means `traci.simulation.convertGeo()` is not returning valid "
+            "real-world lat/lon for these vehicles. Sample of a skipped vehicle:"
+        )
+        st.json(diag["invalid_sample"])
+        st.markdown(
+            "**Most likely cause:** the loaded SUMO network has no real geo-projection "
+            "attached (`projParameter=\"!\"` in the `.net.xml`), so `convertGeo()` is "
+            "handing back raw network x/y instead of lat/lon. Run `check_network_geo.py` "
+            "against your `network.net.xml` to confirm, then rebuild the network with "
+            "`netconvert --proj.utm` (or the correct zone for your region)."
+        )
 
 
 def _render_signal_strip(traffic_lights):

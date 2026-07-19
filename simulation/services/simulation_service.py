@@ -16,6 +16,7 @@ SUMO
 """
 
 import os
+import threading
 
 from ..controller.simulation_controller import SimulationController
 from ..common.response import success_response,error_response
@@ -28,6 +29,16 @@ class SimulationService:
         self.controller = None
 
         self.running = False
+
+        # TraCI holds one stateful socket connection and is NOT thread-safe.
+        # If this service is called from a multi-threaded web server (Flask's
+        # default threaded=True, FastAPI with multiple workers, etc.), two
+        # overlapping requests can interleave TraCI calls on the same
+        # connection -- one thread's simulationStep() races another thread's
+        # in-progress vehicle queries, producing "Vehicle 'X' is not known"
+        # errors and dropped/corrupted frames. This lock forces steps to run
+        # one at a time no matter how the server is configured.
+        self._step_lock = threading.Lock()
 
     ####################################################################
     # Initialize Simulation
@@ -86,15 +97,19 @@ class SimulationService:
     ####################################################################
 
     def run_step(self):
-        try:
-            if not self.running:
-                return error_response(
-                    "Simulation Not Running"
-                )
-            state = self.controller.run_step()
-            return success_response(state)
-        except Exception as e:
-            return error_response(str(e))
+        # Only one caller can be inside a step at a time. If a second
+        # request arrives while a step is in flight, it waits here rather
+        # than interleaving TraCI calls with the first one.
+        with self._step_lock:
+            try:
+                if not self.running:
+                    return error_response(
+                        "Simulation Not Running"
+                    )
+                state = self.controller.run_step()
+                return success_response(state)
+            except Exception as e:
+                return error_response(str(e))
 
     ####################################################################
     # Run Multiple Steps

@@ -1,11 +1,7 @@
-
-
 import os
 import sys
 
 import streamlit as st
-#import streamlit autorefresh
-
 
 _THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 _PROJECT_ROOT = os.path.dirname(_THIS_DIR)
@@ -18,7 +14,7 @@ from dashboard.utils.session_state import (
     init_session_state, push_history, STATUS_RUNNING,
 )
 from dashboard.utils import api_client
-from dashboard.config import POLL_INTERVAL_MS
+from dashboard.config import POLL_INTERVAL_MS, MAX_SIMULATION_STEPS
 
 from dashboard.components.header import render_header
 from dashboard.components.sidebar import render_sidebar
@@ -37,49 +33,50 @@ st.set_page_config(
 init_session_state()
 inject_global_css()
 
+# Sidebar and header are OUTSIDE the fragment, so they render once per
+# genuine user interaction (clicking Start/Stop/etc) and are never
+# rebuilt by the live polling loop -- no more "whole page refresh" feel.
 render_sidebar()
 render_header()
 
-# ---------------------------------------------------------------------
-# Live step: only when RUNNING do we pull a new frame from the backend.
-# ---------------------------------------------------------------------
-if st.session_state.sim_status == STATUS_RUNNING:
-    try:
-        response = api_client.step_simulation()
-        if response.get("success"):
-            st.session_state.latest_response = response
-            st.session_state.step_count += 1
-            push_history(response.get("metrics", {}) or {}, response.get("decision", {}) or {})
-            st.session_state.error_message = None
+
+@st.fragment(run_every=f"{POLL_INTERVAL_MS}ms" if st.session_state.sim_status == STATUS_RUNNING else None)
+def live_section():
+    # -------------------------------------------------------------
+    # Live step: only when RUNNING do we pull a new frame. This
+    # function reruns on its own timer -- the rest of app.py does not.
+    # -------------------------------------------------------------
+    if st.session_state.sim_status == STATUS_RUNNING:
+        # Bounded run: stop automatically once the configured duration
+        # is reached instead of running indefinitely.
+        if st.session_state.step_count >= MAX_SIMULATION_STEPS:
+            st.session_state.sim_status = "STOPPED"
+            st.toast(f"Simulation reached its {MAX_SIMULATION_STEPS}-step limit and stopped.")
         else:
-            st.session_state.error_message = response.get("message", "Simulation step failed.")
-    except Exception as exc:
-        st.session_state.error_message = f"Simulation error: {exc}"
-        st.session_state.sim_status = "STOPPED"
+            try:
+                response = api_client.step_simulation()
+                if response.get("success"):
+                    st.session_state.latest_response = response
+                    st.session_state.step_count += 1
+                    push_history(response.get("metrics", {}) or {}, response.get("decision", {}) or {})
+                    st.session_state.error_message = None
+                else:
+                    st.session_state.error_message = response.get("message", "Simulation step failed.")
+            except Exception as exc:
+                st.session_state.error_message = f"Simulation error: {exc}"
+                st.session_state.sim_status = "STOPPED"
 
-main_col, right_col = st.columns([3, 1], gap="medium")
+    main_col, right_col = st.columns([3, 1], gap="medium")
 
-with main_col:
-    render_kpi_cards()
-    st.write("")
-    render_map()
-    st.write("")
-    render_charts()
+    with main_col:
+        render_kpi_cards()
+        st.write("")
+        render_map()
+        st.write("")
+        render_charts()
 
-with right_col:
-    render_ai_panel()
+    with right_col:
+        render_ai_panel()
 
-# ---------------------------------------------------------------------
-# Drive the live loop. streamlit-autorefresh triggers a rerun of this
-# whole script every POLL_INTERVAL_MS while the simulation is running,
-# which re-executes the step_simulation() call above -> live dashboard.
-# ---------------------------------------------------------------------
-if st.session_state.sim_status == STATUS_RUNNING:
-    try:
-        from streamlit_autorefresh import st_autorefresh
-        st_autorefresh(interval=POLL_INTERVAL_MS, key="live_poll")
-    except ImportError:
-        st.warning(
-            "Install `streamlit-autorefresh` for automatic live updates "
-            "(`pip install streamlit-autorefresh`). Falling back to manual refresh."
-        )
+
+live_section()
