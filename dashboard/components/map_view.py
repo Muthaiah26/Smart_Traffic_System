@@ -32,6 +32,7 @@ def render_map():
         st.session_state["_last_valid_vehicles"] = vehicles
     elif st.session_state.get("step_count", 0) == 0:
         st.session_state["_last_valid_vehicles"] = []
+        st.session_state.pop("_map_view_state", None)  # fresh run -> re-center once, fresh
 
     effective_vehicles = vehicles if vehicles else st.session_state.get("_last_valid_vehicles", [])
 
@@ -106,6 +107,23 @@ def _build_deck(vehicles):
     center_lat = lat_sum / len(points)
     center_lon = lon_sum / len(points)
 
+    # Compute the camera position ONCE, then leave it alone on every
+    # subsequent frame. Recomputing this from the vehicle centroid every
+    # single update made the camera snap to a slightly different center
+    # every 300ms -- reads as "the whole map just refreshed," and it
+    # fights any manual pan/zoom the user does. Vehicles should move;
+    # the camera shouldn't, unless the user explicitly recenters.
+    if "_map_view_state" not in st.session_state:
+        st.session_state["_map_view_state"] = {
+            "latitude": center_lat,
+            "longitude": center_lon,
+            "zoom": 17,
+            "pitch": 45,
+            "bearing": 0,
+        }
+
+    view_state = pdk.ViewState(**st.session_state["_map_view_state"])
+
     # A translucent "glow" halo behind each vehicle only helps readability
     # when vehicles are sparse. At real junction densities (hundreds of
     # vehicles), fixed-pixel-radius circles overlap into one solid block
@@ -139,10 +157,6 @@ def _build_deck(vehicles):
         auto_highlight=True,
     )
     layers.append(vehicle_layer)
-
-    view_state = pdk.ViewState(
-        latitude=center_lat, longitude=center_lon, zoom=17, pitch=45, bearing=0
-    )
 
     tooltip = {
         "html": "<b>{id}</b><br/>Type: {type}<br/>Speed: {speed} m/s<br/>Road: {road}",

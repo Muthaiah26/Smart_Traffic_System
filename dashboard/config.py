@@ -23,13 +23,15 @@ NETWORKS_DIR = os.path.join(SIMULATION_DIR, "networks")
 # ---------------------------------------------------------------------
 
 # run_step() is polled on this cadence while the simulation is RUNNING.
-POLL_INTERVAL_MS = 700          # was 150ms -- too fast for a 512-vehicle step
-                                 # (6 TraCI round-trips per vehicle) to finish
-                                 # before the next poll fired, causing
-                                 # overlapping requests to race the same
-                                 # TraCI socket and corrupt vehicle queries.
-                                 # Raise further if you still see
-                                 # "Vehicle 'X' is not known" errors.
+POLL_INTERVAL_MS = 300          # was 700ms as a workaround for the old
+                                 # 6-round-trips-per-vehicle bottleneck.
+                                 # TraCI subscriptions (see
+                                 # traci_controller.py) now fetch every
+                                 # vehicle's data in ONE call regardless of
+                                 # count, so steps complete much faster and
+                                 # a tighter interval is safe again. If you
+                                 # still see "Vehicle 'X' is not known" in
+                                 # the console after this, raise it back up.
 
 # Bounded run: the simulation auto-stops after this many steps instead of
 # running indefinitely. At POLL_INTERVAL_MS=700ms, 300 steps ≈ a few
@@ -90,8 +92,8 @@ ALERT_COLORS = {
 
 # RGBA fill colors per SUMO vehicle type keyword (case-insensitive match).
 VEHICLE_TYPE_COLORS = {
-    "car": [56, 189, 248, 235],        # was [0, 229, 255, 235] -- same as UI accent cyan
-    "passenger": [56, 189, 248, 235],  # matches "car" above
+    "car": [0, 229, 255, 235],
+    "passenger": [0, 229, 255, 235],
     "bus": [245, 158, 11, 235],
     "truck": [239, 68, 68, 235],
     "motorcycle": [168, 85, 247, 235],

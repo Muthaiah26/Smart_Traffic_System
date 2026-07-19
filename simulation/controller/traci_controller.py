@@ -1,7 +1,18 @@
 import os
 import sys
 import traci
+import traci.constants as tc
 import sumolib
+
+
+_VEHICLE_VARS = [
+    tc.VAR_POSITION,
+    tc.VAR_SPEED,
+    tc.VAR_ROAD_ID,
+    tc.VAR_LANE_ID,
+    tc.VAR_ANGLE,
+    tc.VAR_TYPE,
+]
 
 
 class TraciController:
@@ -11,6 +22,14 @@ class TraciController:
         self.config_path = config_path
         self.sumoBinary = "sumo"
         self.started = False
+
+        # Vehicles we've already subscribed. Once subscribed, TraCI
+        # attaches this vehicle's requested values to every future
+        # simulationStep() reply automatically -- reading them back is
+        # then a single batched call with NO extra per-vehicle
+        # round-trip, and we never need to re-subscribe an existing
+        # vehicle on later steps.
+        self._subscribed_vehicles = set()
 
     def start(self):
 
@@ -28,11 +47,29 @@ class TraciController:
 
         traci.simulationStep()
 
+        # Subscribe any newly-departed vehicle we haven't seen yet. This
+        # is the ONLY per-vehicle call left in the whole pipeline, and it
+        # only fires once per vehicle for its entire lifetime -- new
+        # vehicles are a small fraction of total count each frame, unlike
+        # before where EVERY vehicle needed 6 calls EVERY step.
+        current_ids = set(traci.vehicle.getIDList())
+        for vehicle_id in current_ids - self._subscribed_vehicles:
+            traci.vehicle.subscribe(vehicle_id, _VEHICLE_VARS)
+
+        # Drop bookkeeping for vehicles that have left so this set
+        # doesn't grow unbounded over a long run.
+        self._subscribed_vehicles = current_ids
+
     def get_vehicle_data(self):
         vehicles = []
-        for vehicle_id in traci.vehicle.getIDList():
+
+        # ONE call returns cached values for every subscribed vehicle --
+        # this replaces what used to be 6 round-trips PER vehicle PER step.
+        results = traci.vehicle.getAllSubscriptionResults()
+
+        for vehicle_id, data in results.items():
             try:
-                x, y = traci.vehicle.getPosition(vehicle_id)
+                x, y = data[tc.VAR_POSITION]
                 lon, lat = traci.simulation.convertGeo(x, y)
                 vehicle = {
                     "id": vehicle_id,
@@ -40,20 +77,20 @@ class TraciController:
                     "y": y,
                     "latitude": lat,
                     "longitude": lon,
-                    "speed": traci.vehicle.getSpeed(vehicle_id),
-                    "road": traci.vehicle.getRoadID(vehicle_id),
-                    "lane": traci.vehicle.getLaneID(vehicle_id),
-                    "angle": traci.vehicle.getAngle(vehicle_id),
-                    "type": traci.vehicle.getTypeID(vehicle_id)
+                    "speed": data.get(tc.VAR_SPEED, 0.0),
+                    "road": data.get(tc.VAR_ROAD_ID, ""),
+                    "lane": data.get(tc.VAR_LANE_ID, ""),
+                    "angle": data.get(tc.VAR_ANGLE, 0.0),
+                    "type": data.get(tc.VAR_TYPE, ""),
                 }
                 vehicles.append(vehicle)
-            except traci.exceptions.TraCIException:
-                # Vehicle departed/arrived between getIDList() and this
-                # query (or a concurrent step raced us). Skip it instead
-                # of letting one stale ID kill the entire frame.
+            except (KeyError, traci.exceptions.TraCIException):
+                # Subscription data not populated yet for a vehicle that
+                # just departed this exact step -- skip it, it'll have
+                # data on the next step.
                 continue
-        return vehicles
 
+        return vehicles
 
     def get_traffic_light_data(self):
         lights = []
@@ -88,7 +125,6 @@ class TraciController:
         }
         return stats
 
-    
     def get_simulation_state(self):
         state = {
             "stats":
@@ -105,7 +141,6 @@ class TraciController:
             traffic_light_id,
             float(duration)
         )
-
 
     def get_simulation_time(self):
 
