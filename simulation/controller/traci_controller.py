@@ -23,12 +23,7 @@ class TraciController:
         self.sumoBinary = "sumo"
         self.started = False
 
-        # Vehicles we've already subscribed. Once subscribed, TraCI
-        # attaches this vehicle's requested values to every future
-        # simulationStep() reply automatically -- reading them back is
-        # then a single batched call with NO extra per-vehicle
-        # round-trip, and we never need to re-subscribe an existing
-        # vehicle on later steps.
+       
         self._subscribed_vehicles = set()
 
     def start(self):
@@ -47,24 +42,17 @@ class TraciController:
 
         traci.simulationStep()
 
-        # Subscribe any newly-departed vehicle we haven't seen yet. This
-        # is the ONLY per-vehicle call left in the whole pipeline, and it
-        # only fires once per vehicle for its entire lifetime -- new
-        # vehicles are a small fraction of total count each frame, unlike
-        # before where EVERY vehicle needed 6 calls EVERY step.
         current_ids = set(traci.vehicle.getIDList())
         for vehicle_id in current_ids - self._subscribed_vehicles:
             traci.vehicle.subscribe(vehicle_id, _VEHICLE_VARS)
 
-        # Drop bookkeeping for vehicles that have left so this set
-        # doesn't grow unbounded over a long run.
+        
         self._subscribed_vehicles = current_ids
 
     def get_vehicle_data(self):
         vehicles = []
 
-        # ONE call returns cached values for every subscribed vehicle --
-        # this replaces what used to be 6 round-trips PER vehicle PER step.
+       
         results = traci.vehicle.getAllSubscriptionResults()
 
         for vehicle_id, data in results.items():
@@ -85,9 +73,7 @@ class TraciController:
                 }
                 vehicles.append(vehicle)
             except (KeyError, traci.exceptions.TraCIException):
-                # Subscription data not populated yet for a vehicle that
-                # just departed this exact step -- skip it, it'll have
-                # data on the next step.
+             
                 continue
 
         return vehicles

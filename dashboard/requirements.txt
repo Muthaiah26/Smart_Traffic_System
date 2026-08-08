@@ -1,5 +1,0 @@
-streamlit>=1.38
-streamlit-autorefresh>=1.0.1
-pydeck>=0.9
-plotly>=5.22
-pandas>=2.2
