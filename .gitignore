@@ -5,28 +5,4 @@ env/
 
 # Python cache
 __pycache__/
-*.py[cod]
-*$py.class
 
-# IDE
-.vscode/
-.idea/
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Streamlit
-.streamlit/secrets.toml
-
-# Logs
-*.log
-
-# Temporary files
-*.tmp
-
-# Jupyter
-.ipynb_checkpoints/
-
-# Local environment
-.env
