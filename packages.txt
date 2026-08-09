@@ -8,3 +8,4 @@ libxcursor1
 libxdamage1
 libxcomposite1
 libxtst6
+libgl1
