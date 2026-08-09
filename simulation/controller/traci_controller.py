@@ -3,6 +3,97 @@ import sys
 import traci
 import traci.constants as tc
 import sumolib
+import shutil
+
+
+def find_sumo_binary():
+    """
+    Locate SUMO executable in a platform-independent way.
+
+    Priority:
+    1. SUMO_BINARY
+    2. SUMO_HOME/bin
+    3. system PATH
+    """
+
+    # --------------------------------------------------
+    # 1. Explicit SUMO_BINARY
+    # --------------------------------------------------
+
+    configured_binary = os.environ.get("SUMO_BINARY")
+
+    if configured_binary and os.path.isfile(configured_binary):
+
+        binary_dir = os.path.dirname(
+            os.path.dirname(configured_binary)
+        )
+
+        os.environ.setdefault(
+            "SUMO_HOME",
+            binary_dir
+        )
+
+        return configured_binary
+
+    # --------------------------------------------------
+    # 2. SUMO_HOME
+    # --------------------------------------------------
+
+    sumo_home = os.environ.get("SUMO_HOME")
+
+    if sumo_home:
+
+        executable = (
+            "sumo.exe"
+            if os.name == "nt"
+            else "sumo"
+        )
+
+        candidate = os.path.join(
+            sumo_home,
+            "bin",
+            executable
+        )
+
+        if os.path.isfile(candidate):
+            return candidate
+
+    # --------------------------------------------------
+    # 3. PATH
+    # --------------------------------------------------
+
+    executable = (
+        "sumo.exe"
+        if os.name == "nt"
+        else "sumo"
+    )
+
+    binary = shutil.which(executable)
+
+    if binary:
+
+        # Derive SUMO_HOME from:
+        #
+        # /SUMO_HOME/bin/sumo
+        #
+        binary_dir = os.path.dirname(binary)
+        sumo_home = os.path.dirname(binary_dir)
+
+        os.environ.setdefault(
+            "SUMO_HOME",
+            sumo_home
+        )
+
+        return binary
+
+    # --------------------------------------------------
+    # Nothing found
+    # --------------------------------------------------
+
+    raise FileNotFoundError(
+        "SUMO executable not found. "
+        "Please install SUMO or set SUMO_HOME/SUMO_BINARY."
+    )
 
 
 _VEHICLE_VARS = [
@@ -19,24 +110,55 @@ class TraciController:
 
     def __init__(self, config_path):
 
-        self.config_path = config_path
-        self.sumoBinary = "sumo"
-        self.started = False
+        self.config_path = os.path.abspath(config_path)
 
-       
+        self.sumoBinary = find_sumo_binary()
+
+        print(f"SUMO Binary: {self.sumoBinary}")
+        print(f"SUMO Config: {self.config_path}")
+
+        self.started = False
+        self.connected = False
         self._subscribed_vehicles = set()
 
     def start(self):
 
-        traci.start([
-            self.sumoBinary,
-            "-c",
-            self.config_path
-        ])
+        try:
 
-        self.started = True
+            # Clean up any previous connection
+            if traci.isConnected():
+                traci.close()
 
-        print("SUMO Started Successfully")
+        except Exception:
+            pass
+
+        try:
+
+            traci.start([
+                self.sumoBinary,
+                "-c",
+                self.config_path
+            ])
+
+            self.connected = True
+
+            print("SUMO Started Successfully")
+
+            return True
+
+        except Exception as e:
+
+            self.connected = False
+
+            try:
+                if traci.isConnected():
+                    traci.close()
+            except Exception:
+                pass
+
+            print(f"Failed to start SUMO: {e}")
+
+            return False
 
     def step(self):
 
@@ -145,11 +267,16 @@ class TraciController:
         return traci.trafficlight.getIDList()
 
     def stop(self):
-
-        if self.started:
-
-            traci.close()
+        try:
+            if traci.isConnected():
+                traci.close()
+            self.connected = False
             print("SUMO Closed")
+            return True
+        except Exception as e:
+            self.connected = False
+            print(f"Error closing SUMO: {e}")
+            return False
 
 if __name__ == "__main__":
 

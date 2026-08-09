@@ -1,3 +1,1 @@
-sumo
-sumo-tools
-sumo-doc
+# No system-level SUMO installation required.
