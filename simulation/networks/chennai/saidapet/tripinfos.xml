@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- generated on 2026-08-08T18:27:13.996582+05:30 by Eclipse SUMO sumo 1.27.1
+<sumoConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/sumoConfiguration.xsd">
+
+    <input>
+        <net-file value="C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\saidapet\network.net.xml"/>
+        <route-files value="C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\saidapet\routes.rou.xml"/>
+        <additional-files value="C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\saidapet\osm.poly.xml,C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\saidapet\output.add.xml"/>
+    </input>
+
+    <output>
+        <tripinfo-output value="C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\saidapet\tripinfos.xml"/>
+        <statistic-output value="C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\saidapet\stats.xml"/>
+    </output>
+
+    <processing>
+        <ignore-route-errors value="true"/>
+        <tls.actuated.jam-threshold value="30"/>
+    </processing>
+
+    <routing>
+        <device.rerouting.adaptation-steps value="18"/>
+        <device.rerouting.adaptation-interval value="10"/>
+    </routing>
+
+    <report>
+        <verbose value="true"/>
+        <duration-log.statistics value="true"/>
+        <no-step-log value="true"/>
+    </report>
+
+    <traci_server>
+        <remote-port value="58250"/>
+    </traci_server>
+
+    <gui_only>
+        <gui-settings-file value="C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\saidapet\osm.view.xml"/>
+    </gui_only>
+
+</sumoConfiguration>
+-->
+
+<tripinfos xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/tripinfo_file.xsd">
+    <tripinfo id="motorcycle94" depart="15.00" departLane="-24831574#1_0" departPos="2.30" departSpeed="13.89" departDelay="0.23" arrival="31.00" arrivalLane="24831574#1_0" arrivalPos="80.71" arrivalSpeed="14.50" duration="16.00" routeLength="163.79" waitingTime="0.00" waitingCount="0" stopTime="0.00" timeLoss="3.26" rerouteNo="0" devices="tripinfo_motorcycle94" vType="motorcycle_motorcycle" speedFactor="1.08" vaporized=""/>
+    <tripinfo id="motorcycle2" depart="1.00" departLane="-673295943#4_0" departPos="2.30" departSpeed="11.25" departDelay="0.69" arrival="40.00" arrivalLane="-214366915_0" arrivalPos="64.59" arrivalSpeed="12.37" duration="39.00" routeLength="374.87" waitingTime="0.00" waitingCount="0" stopTime="0.00" timeLoss="9.29" rerouteNo="0" devices="tripinfo_motorcycle2" vType="motorcycle_motorcycle" speedFactor="1.03" vaporized=""/>
+    <tripinfo id="motorcycle136" depart="22.00" departLane="24831592#0_0" departPos="2.30" departSpeed="13.89" departDelay="0.63" arrival="41.00" arrivalLane="-27633817#11_0" arrivalPos="70.70" arrivalSpeed="13.55" duration="19.00" routeLength="215.04" waitingTime="0.00" waitingCount="0" stopTime="0.00" timeLoss="3.59" rerouteNo="0" devices="tripinfo_motorcycle136" vType="motorcycle_motorcycle" speedFactor="1.11" vaporized=""/>
+    <tripinfo id="motorcycle12" depart="2.00" departLane="649558084_0" departPos="2.30" departSpeed="13.89" departDelay="0.11" arrival="44.00" arrivalLane="127574699#9_0" arrivalPos="26.75" arrivalSpeed="11.84" duration="42.00" routeLength="477.21" waitingTime="0.00" waitingCount="0" stopTime="0.00" timeLoss="6.21" rerouteNo="0" devices="tripinfo_motorcycle12" vType="motorcycle_motorcycle" speedFactor="1.01" vaporized=""/>
+    <tripinfo id="motorcycle62" depart="10.00" departLane="-26528240#2_0" departPos="2.30" departSpeed="5.23" departDelay="0.26" arrival="47.00" arrivalLane="-1232150605#0_0" arrivalPos="30.86" arrivalSpeed="10.93" duration="37.00" routeLength="273.71" waitingTime="0.00" waitingCount="0" stopTime="0.00" timeLoss="12.12" rerouteNo="0" devices="tripinfo_motorcycle62" vType="motorcycle_motorcycle" speedFactor="0.89" vaporized=""/>
+    <tripinfo id="motorcycle43" depart="7.00" departLane="1232126410#1_0" departPos="2.30" departSpeed="13.06" departDelay="0.24" arrival="49.00" arrivalLane="136508374#1_0" arrivalPos="21.33" arrivalSpeed="12.54" duration="42.00" routeLength="368.94" waitingTime="0.00" waitingCount="0" stopTime="0.00" timeLoss="11.63" rerouteNo="0" devices="tripinfo_motorcycle43" vType="motorcycle_motorcycle" speedFactor="0.94" vaporized=""/>
+    <tripinfo id="motorcycle70" depart="11.00" departLane="214180589_0" departPos="2.30" departSpeed="13.77" departDelay="0.00" arrival="49.00" arrivalLane="-23634204#6_0" arrivalPos="20.98" arrivalSpeed="12.50" duration="38.00" routeLength="187.85" waitingTime="6.00" waitingCount="1" stopTime="0.00" timeLoss="21.88" rerouteNo="0" devices="tripinfo_motorcycle70" vType="motorcycle_motorcycle" speedFactor="0.99" vaporized=""/>
+    <tripinfo id="motorcycle96" depart="16.00" departLane="1131526938#0_0" departPos="2.30" departSpeed="13.89" departDelay="0.91" arrival="50.00" arrivalLane="-23634666#1_0" arrivalPos="69.53" arrivalSpeed="12.98" duration="34.00" routeLength="353.92" waitingTime="0.00" waitingCount="0" stopTime="0.00" timeLoss="8.16" rerouteNo="0" devices="tripinfo_motorcycle96" vType="motorcycle_motorcycle" speedFactor="1.08" vaporized=""/>
+    <tripinfo id="motorcycle45" depart="8.00" departLane="282480216#2_0" departPos="2.30" departSpeed="0.88" departDelay="0.93" arrival="54.00" arrivalLane="-23634211#9_0" arrivalPos="57.42" arrivalSpeed="2.85" duration="46.00" routeLength="243.32" waitingTime="0.00" waitingCount="0" stopTime="0.00" timeLoss="10.91" rerouteNo="0" devices="tripinfo_motorcycle45" vType="motorcycle_motorcycle" speedFactor="1.03" vaporized=""/>
+    <tripinfo id="motorcycle85" depart="14.00" departLane="-1267814981_0" departPos="2.30" departSpeed="13.89" departDelay="0.64" arrival="56.00" arrivalLane="-692234737_0" arrivalPos="30.61" arrivalSpeed="2.40" duration="42.00" routeLength="253.33" waitingTime="1.00" waitingCount="1" stopTime="0.00" timeLoss="17.05" rerouteNo="0" devices="tripinfo_motorcycle85" vType="motorcycle_motorcycle" speedFactor="1.13" vaporized=""/>
+    <tripinfo id="motorcycle18" depart="3.00" departLane="673295944#3_0" departPos="2.30" departSpeed="13.89" departDelay="0.17" arrival="57.00" arrivalLane="-207139316#0_0" arrivalPos="35.28" arrivalSpeed="15.71" duration="54.00" routeLength="821.60" waitingTime="0.00" waitingCount="0" stopTime="0.00" timeLoss="11.33" rerouteNo="0" devices="tripinfo_motorcycle18" vType="motorcycle_motorcycle" speedFactor="1.15" vaporized=""/>
+    <tripinfo id="motorcycle180" depart="29.00" departLane="27442437#3_0" departPos="2.30" departSpeed="2.61" departDelay="0.71" arrival="57.00" arrivalLane="-26528018#1_0" arrivalPos="16.53" arrivalSpeed="23.30" duration="28.00" routeLength="446.08" waitingTime="0.00" waitingCount="0" stopTime="0.00" timeLoss="5.94" rerouteNo="0" devices="tripinfo_motorcycle180" vType="motorcycle_motorcycle" speedFactor="0.94" vaporized=""/>
+    <tripinfo id="motorcycle83" depart="14.00" departLane="-24831564#0_0" departPos="2.30" departSpeed="13.24" departDelay="0.96" arrival="59.00" arrivalLane="-692152065#1_0" arrivalPos="25.59" arrivalSpeed="10.98" duration="45.00" routeLength="351.20" waitingTime="2.00" waitingCount="2" stopTime="0.00" timeLoss="16.65" rerouteNo="0" devices="tripinfo_motorcycle83" vType="motorcycle_motorcycle" speedFactor="0.95" vaporized=""/>
+    <tripinfo id="motorcycle60" depart="10.00" departLane="-214599081#6_0" departPos="0.20" departSpeed="0.00" departDelay="0.57" arrival="60.00" arrivalLane="214599093_0" arrivalPos="26.23" arrivalSpeed="2.33" duration="50.00" routeLength="353.55" waitingTime="0.00" waitingCount="0" stopTime="0.00" timeLoss="11.49" rerouteNo="0" devices="tripinfo_motorcycle60" vType="motorcycle_motorcycle" speedFactor="0.96" vaporized=""/>
+    <tripinfo id="motorcycle324" depart="51.00" departLane="24831591#1_0" departPos="2.30" departSpeed="3.95" departDelay="0.08" arrival="60.00" arrivalLane="-27633817#6_0" arrivalPos="5.61" arrivalSpeed="13.86" duration="9.00" routeLength="78.54" waitingTime="0.00" waitingCount="0" stopTime="0.00" timeLoss="2.88" rerouteNo="0" devices="tripinfo_motorcycle324" vType="motorcycle_motorcycle" speedFactor="1.17" vaporized=""/>
+    <tripinfo id="veh19" depart="8.00" departLane="25593863#0_0" departPos="5.10" departSpeed="14.12" departDelay="0.33" arrival="63.00" arrivalLane="207139319#3_0" arrivalPos="26.13" arrivalSpeed="13.13" duration="55.00" routeLength="645.27" waitingTime="0.00" waitingCount="0" stopTime="0.00" timeLoss="6.87" rerouteNo="0" devices="tripinfo_veh19" vType="veh_passenger" speedFactor="1.02" vaporized=""/>
+    <tripinfo id="motorcycle51" depart="9.00" departLane="1232157597_0" departPos="2.30" departSpeed="13.56" departDelay="0.98" arrival="63.00" arrivalLane="-1232164948_0" arrivalPos="75.57" arrivalSpeed="12.10" duration="54.00" routeLength="545.66" waitingTime="2.00" waitingCount="2" stopTime="0.00" timeLoss="19.01" rerouteNo="0" devices="tripinfo_motorcycle51" vType="motorcycle_motorcycle" speedFactor="0.98" vaporized=""/>
+    <tripinfo id="motorcycle7" depart="2.00" departLane="262500157#3_0" departPos="2.30" departSpeed="22.22" departDelay="0.90" arrival="64.00" arrivalLane="-25460279#1_0" arrivalPos="17.11" arrivalSpeed="11.85" duration="62.00" routeLength="680.70" waitingTime="0.00" waitingCount="0" stopTime="0.00" timeLoss="14.53" rerouteNo="0" devices="tripinfo_motorcycle7" vType="motorcycle_motorcycle" speedFactor="1.05" vaporized=""/>
+    <tripinfo id="motorcycle173" depart="28.00" departLane="-23634200#3_0" departPos="2.30" departSpeed="9.14" departDelay="0.81" arrival="64.00" arrivalLane="25460246_0" arrivalPos="182.53" arrivalSpeed="15.21" duration="36.00" routeLength="440.36" waitingTime="0.00" waitingCount="0" stopTime="0.00" timeLoss="6.80" rerouteNo="0" devices="tripinfo_motorcycle173" vType="motorcycle_motorcycle" speedFactor="1.19" vaporized=""/>
+</tripinfos>

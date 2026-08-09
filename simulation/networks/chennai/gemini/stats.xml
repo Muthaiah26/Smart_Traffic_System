@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<!-- generated on 2026-07-27T08:56:47.512563+05:30 by Eclipse SUMO sumo 1.27.1
+<!-- generated on 2026-08-08T17:29:48.314771+05:30 by Eclipse SUMO sumo 1.27.1
 <sumoConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/sumoConfiguration.xsd">
 
     <input>
@@ -31,7 +31,7 @@
     </report>
 
     <traci_server>
-        <remote-port value="49695"/>
+        <remote-port value="54789"/>
     </traci_server>
 
     <gui_only>
@@ -42,13 +42,13 @@
 -->
 
 <statistics xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/statistic_file.xsd">
-    <performance clockBegin="227921.63" clockEnd="227944.40" clockDuration="22.77" traciDuration="21.67" realTimeFactor="2.99" vehicleUpdatesPerSecond="613.64" personUpdatesPerSecond="0.00" begin="0.00" end="68.00" duration="68.00"/>
-    <vehicles loaded="1301" inserted="409" running="387" waiting="25"/>
+    <performance clockBegin="157730.69" clockEnd="157788.20" clockDuration="57.51" traciDuration="54.39" realTimeFactor="2.16" vehicleUpdatesPerSecond="1180.29" personUpdatesPerSecond="0.00" begin="0.00" end="124.00" duration="124.00"/>
+    <vehicles loaded="1893" inserted="1120" running="1055" waiting="42"/>
     <teleports total="0" jam="0" yield="0" wrongLane="0"/>
     <safety collisions="0" emergencyStops="0" emergencyBraking="0"/>
     <persons loaded="0" running="0" jammed="0"/>
     <personTeleports total="0" abortWait="0" wrongDest="0"/>
-    <vehicleTripStatistics count="22" routeLength="428.22" speed="13.97" duration="31.45" waitingTime="1.14" timeLoss="8.65" departDelay="0.80" departDelayWaiting="-1.00" totalTravelTime="692.00" totalDepartDelay="17.51"/>
+    <vehicleTripStatistics count="65" routeLength="575.53" speed="10.65" duration="54.35" waitingTime="6.80" timeLoss="19.44" departDelay="0.77" departDelayWaiting="-1.00" totalTravelTime="3533.00" totalDepartDelay="50.10"/>
     <pedestrianStatistics number="0" routeLength="0.00" duration="0.00" timeLoss="0.00"/>
     <rideStatistics number="0"/>
     <transportStatistics number="0"/>
