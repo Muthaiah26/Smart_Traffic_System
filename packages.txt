@@ -1,0 +1,13 @@
+libxrender1
+libxext6
+libx11-6
+libxi6
+libxrandr2
+libxfixes3
+libxcursor1
+libxdamage1
+libxcomposite1
+libxtst6
+libglib2.0-0
+libfontconfig1
+libfreetype6
