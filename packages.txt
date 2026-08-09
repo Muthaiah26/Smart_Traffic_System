@@ -8,6 +8,3 @@ libxcursor1
 libxdamage1
 libxcomposite1
 libxtst6
-libglib2.0-0
-libfontconfig1
-libfreetype6
