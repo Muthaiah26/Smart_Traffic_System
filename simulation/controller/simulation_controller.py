@@ -48,7 +48,7 @@ class SimulationController:
         self.traci.start()
 
     def apply_ai_decision(self):
-        decision = self.get_current_decision()
+        decision = self.get_current_decision(self.current_step)
         if decision is None:
             return
         traffic_lights = self.traci.get_traffic_light_ids()
@@ -85,10 +85,10 @@ class SimulationController:
     def run_step(self):
         self.apply_ai_decision()
         self.traci.step()
-        self.current_step += 1
         simulation_state = self.traci.get_simulation_state()
-        simulation_state["decision"] = self.get_current_decision().to_dict()
+        simulation_state["decision"] = self.get_current_decision(self.current_step).to_dict()
         simulation_state["metrics"] = self.metrics_engine.calculate_metrics(simulation_state)
+        self.current_step += 1
         return simulation_state
 
 

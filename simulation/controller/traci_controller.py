@@ -161,15 +161,14 @@ class TraciController:
             return False
 
     def step(self):
-
-        traci.simulationStep()
-
+        # 1. Subscribe to new vehicles before the step so data is ready immediately
         current_ids = set(traci.vehicle.getIDList())
         for vehicle_id in current_ids - self._subscribed_vehicles:
             traci.vehicle.subscribe(vehicle_id, _VEHICLE_VARS)
-
-        
         self._subscribed_vehicles = current_ids
+
+        # 2. Advance the simulation by 1 step
+        traci.simulationStep()
 
     def get_vehicle_data(self):
         vehicles = []
@@ -268,15 +267,16 @@ class TraciController:
 
     def stop(self):
         try:
-            if traci.isConnected():
+            if traci.isLoaded():
                 traci.close()
-            self.connected = False
-            print("SUMO Closed")
-            return True
         except Exception as e:
+            print(f"TraCI close warning: {e}")
+        finally:
             self.connected = False
-            print(f"Error closing SUMO: {e}")
-            return False
+            self.started = False
+            self._subscribed_vehicles.clear()
+            print("SUMO Connection Closed Cleanly")
+        return True
 
 if __name__ == "__main__":
 

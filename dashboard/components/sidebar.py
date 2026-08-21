@@ -1,5 +1,4 @@
 import os
-
 import streamlit as st
 
 from dashboard.config import NETWORKS_DIR, DEFAULT_CITY, DEFAULT_JUNCTION
@@ -32,27 +31,50 @@ def _discover_junctions(city):
         return [DEFAULT_JUNCTION]
 
 
+def _on_network_change():
+    """Explicitly terminate previous SUMO instance and wipe state upon dropdown change."""
+    st.session_state.city = st.session_state.city_select
+    st.session_state.junction = st.session_state.junction_select
+    
+    api_client.reset_simulation()
+    reset_history()
+    st.session_state.sim_status = STATUS_STOPPED
+    st.session_state.error_message = None
+
+
 def render_sidebar():
     st.sidebar.markdown(
         '<div class="section-title">Network Selection</div>', unsafe_allow_html=True
     )
 
+    locked = st.session_state.sim_status != STATUS_STOPPED
+
     cities = _discover_cities()
     city_index = cities.index(st.session_state.city) if st.session_state.city in cities else 0
-    city = st.sidebar.selectbox("City", cities, index=city_index, key="city_select")
+    st.sidebar.selectbox(
+        "City", 
+        cities, 
+        index=city_index, 
+        key="city_select", 
+        disabled=locked,
+        on_change=_on_network_change
+    )
 
-    junctions = _discover_junctions(city)
+    junctions = _discover_junctions(st.session_state.city)
     junction_index = (
         junctions.index(st.session_state.junction) if st.session_state.junction in junctions else 0
     )
-    junction = st.sidebar.selectbox("Junction", junctions, index=junction_index, key="junction_select")
+    st.sidebar.selectbox(
+        "Junction", 
+        junctions, 
+        index=junction_index, 
+        key="junction_select", 
+        disabled=locked,
+        on_change=_on_network_change
+    )
 
-    locked = st.session_state.sim_status != STATUS_STOPPED
     if locked:
         st.sidebar.caption("⚠️ Stop the simulation to change network selection.")
-    else:
-        st.session_state.city = city
-        st.session_state.junction = junction
 
     st.sidebar.markdown(
         '<div class="section-title">Schedule</div>', unsafe_allow_html=True
@@ -94,17 +116,21 @@ def render_sidebar():
         st.sidebar.error(st.session_state.error_message)
 
 
+
+
+
 def _handle_start():
     try:
-        if st.session_state.sim_status == STATUS_STOPPED:
-            api_client.initialize_simulation(st.session_state.city, st.session_state.junction)
-            api_client.start_simulation()
-            reset_history()
+        api_client.reset_simulation()
+        api_client.initialize_simulation(st.session_state.city, st.session_state.junction)
+        api_client.start_simulation()
+        reset_history()
         st.session_state.sim_status = STATUS_RUNNING
         st.session_state.error_message = None
     except Exception as exc:
         st.session_state.error_message = f"Failed to start simulation: {exc}"
         st.session_state.sim_status = STATUS_STOPPED
+        api_client.reset_simulation()
     st.rerun()
 
 

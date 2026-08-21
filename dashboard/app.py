@@ -50,6 +50,10 @@ def live_section():
         # Bounded run: stop automatically once the configured duration
         # is reached instead of running indefinitely.
         if st.session_state.step_count >= MAX_SIMULATION_STEPS:
+            try:
+                api_client.stop_simulation()
+            except Exception:
+                pass
             st.session_state.sim_status = "STOPPED"
             st.toast(f"Simulation reached its {MAX_SIMULATION_STEPS}-step limit and stopped.")
         else:

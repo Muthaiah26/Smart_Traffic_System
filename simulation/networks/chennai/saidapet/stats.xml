@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<!-- generated on 2026-08-08T18:27:13.997392+05:30 by Eclipse SUMO sumo 1.27.1
+<!-- generated on 2026-08-21T22:36:20.811416+05:30 by Eclipse SUMO sumo 1.27.1
 <sumoConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/sumoConfiguration.xsd">
 
     <input>
@@ -31,7 +31,7 @@
     </report>
 
     <traci_server>
-        <remote-port value="58250"/>
+        <remote-port value="55141"/>
     </traci_server>
 
     <gui_only>
@@ -42,13 +42,13 @@
 -->
 
 <statistics xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/statistic_file.xsd">
-    <performance clockBegin="161176.50" clockEnd="161216.48" clockDuration="39.98" traciDuration="35.93" realTimeFactor="1.63" vehicleUpdatesPerSecond="733.09" personUpdatesPerSecond="0.00" begin="0.00" end="65.00" duration="65.00"/>
-    <vehicles loaded="2863" inserted="900" running="881" waiting="16"/>
+    <performance clockBegin="2657.85" clockEnd="2663.80" clockDuration="5.95" traciDuration="4.36" realTimeFactor="2.02" vehicleUpdatesPerSecond="159.97" personUpdatesPerSecond="0.00" begin="0.00" end="12.00" duration="12.00"/>
+    <vehicles loaded="2863" inserted="160" running="160" waiting="0"/>
     <teleports total="0" jam="0" yield="0" wrongLane="0"/>
     <safety collisions="0" emergencyStops="0" emergencyBraking="0"/>
     <persons loaded="0" running="0" jammed="0"/>
     <personTeleports total="0" abortWait="0" wrongDest="0"/>
-    <vehicleTripStatistics count="19" routeLength="382.89" speed="9.75" duration="39.37" waitingTime="0.58" timeLoss="10.50" departDelay="0.53" departDelayWaiting="-1.00" totalTravelTime="748.00" totalDepartDelay="10.15"/>
+    <vehicleTripStatistics count="0" routeLength="0.00" speed="0.00" duration="0.00" waitingTime="0.00" timeLoss="0.00" departDelay="0.00" departDelayWaiting="-1.00" totalTravelTime="0.00" totalDepartDelay="0.00"/>
     <pedestrianStatistics number="0" routeLength="0.00" duration="0.00" timeLoss="0.00"/>
     <rideStatistics number="0"/>
     <transportStatistics number="0"/>
