@@ -19,15 +19,17 @@ def success_response(
             "%Y-%m-%d %H:%M:%S"
         ),
 
-        "simulation": simulation_state["stats"],
+        "stats": simulation_state.get("stats", {}),
 
-        "decision": simulation_state["decision"],
+        "simulation": simulation_state.get("stats", {}),
 
-        "metrics": simulation_state["metrics"],
+        "decision": simulation_state.get("decision", {}),
 
-        "vehicles": simulation_state["vehicles"],
+        "metrics": simulation_state.get("metrics", {}),
 
-        "traffic_lights": simulation_state["traffic_lights"]
+        "vehicles": simulation_state.get("vehicles", []),
+
+        "traffic_lights": simulation_state.get("traffic_lights", [])
 
     }
 

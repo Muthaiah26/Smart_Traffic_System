@@ -35,7 +35,7 @@ inject_global_css()
 
 # Sidebar and header are OUTSIDE the fragment, so they render once per
 # genuine user interaction (clicking Start/Stop/etc) and are never
-# rebuilt by the live polling loop -- no more "whole page refresh" feel.
+# rebuilt by the live polling loop.
 render_sidebar()
 render_header()
 
@@ -43,25 +43,31 @@ render_header()
 @st.fragment(run_every=f"{POLL_INTERVAL_MS}ms" if st.session_state.sim_status == STATUS_RUNNING else None)
 def live_section():
     # -------------------------------------------------------------
-    # Live step: only when RUNNING do we pull a new frame. This
-    # function reruns on its own timer -- the rest of app.py does not.
+    # Live step: only when RUNNING do we pull a new frame.
+    # Passes speed multiplier, scenario time-of-day clock, and rain flag.
     # -------------------------------------------------------------
     if st.session_state.sim_status == STATUS_RUNNING:
-        # Bounded run: stop automatically once the configured duration
-        # is reached instead of running indefinitely.
         if st.session_state.step_count >= MAX_SIMULATION_STEPS:
             try:
                 api_client.stop_simulation()
             except Exception:
                 pass
             st.session_state.sim_status = "STOPPED"
-            st.toast(f"Simulation reached its {MAX_SIMULATION_STEPS}-step limit and stopped.")
+            st.toast(f"Simulation reached step limit ({MAX_SIMULATION_STEPS}) and stopped.")
         else:
             try:
-                response = api_client.step_simulation()
+                speed = int(st.session_state.get("sim_speed", 1))
+                scenario_clock = st.session_state.get("sim_clock", None)
+                rain_active = 1 if st.session_state.get("rain_enabled", False) else 0
+
+                response = api_client.step_simulation(
+                    num_steps=speed,
+                    scenario_time=scenario_clock,
+                    rain_flag=rain_active
+                )
                 if response.get("success"):
                     st.session_state.latest_response = response
-                    st.session_state.step_count += 1
+                    st.session_state.step_count += speed
                     push_history(response.get("metrics", {}) or {}, response.get("decision", {}) or {})
                     st.session_state.error_message = None
                 else:

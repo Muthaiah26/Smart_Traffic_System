@@ -1,131 +1,115 @@
 """
 Simulation Controller
-
 Responsible for connecting:
-
-LSTM
-↓
-
-XGBoost
-↓
-
-Decision Engine
-↓
-
-TraCI
-↓
-
-SUMO
+LSTM -> XGBoost -> Decision Engine -> TraCI -> SUMO
 """
 
 import os
+import datetime
 import pandas as pd
 
 from .traci_controller import TraciController
 from ..metrics.metrics import MetricsEngine
 
+# Global in-memory cache for decision CSV to avoid repeated disk reads
+_DECISION_CACHE = {}
+
 
 class SimulationController:
 
     def __init__(self, config_path):
-
         self.traci = TraciController(config_path)
         self.metrics_engine = MetricsEngine()
-
         self.decision_data = None
-
         self.current_step = 0
 
     def load_decision_file(self, decision_csv):
+        norm_path = os.path.abspath(decision_csv)
+        if norm_path in _DECISION_CACHE:
+            self.decision_data = _DECISION_CACHE[norm_path]
+            print(f"Decision File Loaded from in-memory cache ({len(self.decision_data)} rows)")
+        else:
+            self.decision_data = pd.read_csv(norm_path)
+            _DECISION_CACHE[norm_path] = self.decision_data
+            print(f"Decision File Loaded ({len(self.decision_data)} rows)")
 
-        self.decision_data = pd.read_csv(decision_csv)
+    def start(self, use_warmstart=True):
+        return self.traci.start(use_warmstart=use_warmstart)
 
-        print("Decision File Loaded")
-        print(self.decision_data.head())
-
-    def start(self):
-
-        self.traci.start()
-
-    def apply_ai_decision(self):
-        decision = self.get_current_decision(self.current_step)
+    def apply_ai_decision(self, scenario_time=None):
+        decision = self.get_current_decision(self.current_step, scenario_time)
         if decision is None:
             return
+
         traffic_lights = self.traci.get_traffic_light_ids()
         if len(traffic_lights) == 0:
             return
-        signal_time = decision["Recommended_Signal_Time"]
-        traffic_light = traffic_lights[0]
-        self.traci.set_signal_duration(
-            traffic_light,
-            signal_time
-        )
-        print("=" * 60)
-        print("AI Decision Applied")
-        print(f"Predicted Flow       : {decision['Predicted_Flow']:.2f}")
-        print(f"Congestion          : {decision['Predicted_Congestion']}")
-        print(f"Signal Time         : {signal_time} sec")
-        print(f"Priority            : {decision['Priority_Level']}")
-        print(f"Alert               : {decision['Alert_Level']}")
-        print(f"Delay               : {decision['Estimated_Delay_Min']} min")
-        print(f"Route               : {decision['Route_Recommendation']}")
 
+        signal_time = decision.get("Recommended_Signal_Time", 55)
+        # Apply to primary traffic light
+        primary_tl = traffic_lights[0]
+        self.traci.set_signal_duration(primary_tl, signal_time)
 
-
-
-    def get_current_decision(self, step=0):
-        if self.decision_data is None:
+    def get_current_decision(self, step=0, scenario_time=None):
+        """
+        Time-of-day aligned decision retrieval with safe wrap-around.
+        Aligns with the scenario clock (Hour & minute slot) so decisions reflect real diurnal patterns.
+        """
+        if self.decision_data is None or len(self.decision_data) == 0:
             return None
-        return self.decision_data.iloc[step]
 
-    def stop(self):
+        # Scenario clock alignment
+        if scenario_time is not None:
+            try:
+                target_hour = scenario_time.hour if hasattr(scenario_time, "hour") else int(scenario_time)
+                target_min = scenario_time.minute if hasattr(scenario_time, "minute") else 0
+                matching = self.decision_data[self.decision_data["Hour"] == target_hour]
+                if len(matching) > 0:
+                    slot = (int(target_min // 5) + (step % len(matching))) % len(matching)
+                    return matching.iloc[slot]
+            except Exception:
+                pass
 
-        self.traci.stop()
+        # Safe wrap-around fallback
+        idx = step % len(self.decision_data)
+        return self.decision_data.iloc[idx]
 
-    def run_step(self):
-        self.apply_ai_decision()
-        self.traci.step()
+    def run_step(self, num_steps=1, scenario_time=None, rain_flag=0):
+        """
+        Runs one or more simulation steps (for 1x, 2x, 5x, 10x simulation speed).
+        Intermediary steps advance TraCI physics; only the final frame performs full serialization.
+        """
+        scenario_hour = 12.0
+        if scenario_time is not None and hasattr(scenario_time, "hour"):
+            scenario_hour = scenario_time.hour + (scenario_time.minute / 60.0)
+
+        rain_factor = 1.0 if rain_flag else 0.0
+
+        # Execute skipped steps for speed multipliers
+        for _ in range(max(0, num_steps - 1)):
+            self.traci.step(scenario_hour=scenario_hour, rain_factor=rain_factor)
+            self.current_step += 1
+
+        # Final active step
+        self.apply_ai_decision(scenario_time)
+        self.traci.step(scenario_hour=scenario_hour, rain_factor=rain_factor)
+
         simulation_state = self.traci.get_simulation_state()
-        simulation_state["decision"] = self.get_current_decision(self.current_step).to_dict()
+        dec = self.get_current_decision(self.current_step, scenario_time)
+        simulation_state["decision"] = dec.to_dict() if dec is not None else {}
         simulation_state["metrics"] = self.metrics_engine.calculate_metrics(simulation_state)
         self.current_step += 1
+
         return simulation_state
 
+    def inject_emergency_vehicle(self, vtype="ambulance"):
+        return self.traci.inject_emergency_vehicle(vtype)
 
-if __name__ == "__main__":
+    def inject_incident(self, edge_id=None, duration=90):
+        return self.traci.inject_incident(edge_id, duration)
 
-    BASE_DIR = os.path.dirname(os.path.dirname(__file__))
-    
+    def get_audit_log(self):
+        return self.traci.get_audit_log()
 
-    CONFIG = os.path.join(
-        BASE_DIR,
-        "networks",
-        "chennai",
-        "gemini",
-        "simulation.sumocfg"
-    )
-
-    DECISION = os.path.join(
-        os.path.dirname(BASE_DIR),
-        "outputs",
-        "traffic_decision_output.csv"
-    )
-
-    sim = SimulationController(CONFIG)
-
-    sim.load_decision_file(DECISION)
-
-    sim.start()
-
-    for step in range(20):
-        state = sim.run_step()
-        print("=" * 80)
-        print(f"Simulation Time : {state['metrics']['simulation_time']}")
-        print(f"Vehicles        : {state['metrics']['vehicle_count']}")
-        print(f"Traffic Lights  : {len(state['traffic_lights'])}")
-        print(f"Congestion      : {state['decision']['Predicted_Congestion']}")
-        print(f"Signal Time     : {state['decision']['Recommended_Signal_Time']} sec")
-        print(f"Priority        : {state['decision']['Priority_Level']}")
-
-
-    sim.stop()
+    def stop(self):
+        self.traci.stop()

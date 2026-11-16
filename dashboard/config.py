@@ -22,24 +22,9 @@ NETWORKS_DIR = os.path.join(SIMULATION_DIR, "networks")
 # Live polling
 # ---------------------------------------------------------------------
 
-# run_step() is polled on this cadence while the simulation is RUNNING.
-POLL_INTERVAL_MS = 300          # was 700ms as a workaround for the old
-                                 # 6-round-trips-per-vehicle bottleneck.
-                                 # TraCI subscriptions (see
-                                 # traci_controller.py) now fetch every
-                                 # vehicle's data in ONE call regardless of
-                                 # count, so steps complete much faster and
-                                 # a tighter interval is safe again. If you
-                                 # still see "Vehicle 'X' is not known" in
-                                 # the console after this, raise it back up.
-
-# Bounded run: the simulation auto-stops after this many steps instead of
-# running indefinitely. At POLL_INTERVAL_MS=700ms, 300 steps ≈ a few
-# minutes of wall-clock demo time -- tune to whatever suits your defense/demo.
-# TODO: wire this to a sidebar "Duration" input (see session_state.py) if
-# you want it user-adjustable per run rather than a fixed constant.
-MAX_SIMULATION_STEPS = 300
-MAX_HISTORY_POINTS = 300        # rolling window kept for the live charts
+POLL_INTERVAL_MS = 250          # Smooth live 4-10 FPS update loop
+MAX_SIMULATION_STEPS = 100000   # Continuous digital twin run
+MAX_HISTORY_POINTS = 300        # Rolling window kept for the live charts
 
 # ---------------------------------------------------------------------
 # Brand / Theme
@@ -94,6 +79,8 @@ ALERT_COLORS = {
 VEHICLE_TYPE_COLORS = {
     "car": [0, 229, 255, 235],
     "passenger": [0, 229, 255, 235],
+    "auto": [255, 195, 0, 235],           # Chennai Yellow Auto-rickshaw
+    "emergency": [255, 30, 30, 255],      # Emergency Ambulance / Fire
     "bus": [245, 158, 11, 235],
     "truck": [239, 68, 68, 235],
     "motorcycle": [168, 85, 247, 235],

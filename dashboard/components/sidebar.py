@@ -74,13 +74,34 @@ def render_sidebar():
     )
 
     if locked:
-        st.sidebar.caption("⚠️ Stop the simulation to change network selection.")
+        st.sidebar.caption("⚠️ Stop simulation to change network selection.")
 
+    # Time-of-day Scenario Clock
     st.sidebar.markdown(
-        '<div class="section-title">Schedule</div>', unsafe_allow_html=True
+        '<div class="section-title">Scenario Clock & Environment</div>', unsafe_allow_html=True
     )
-    st.sidebar.date_input("Date", key="sim_date")
-    st.sidebar.time_input("Time", key="sim_clock")
+    st.sidebar.date_input("Scenario Date", key="sim_date")
+    st.sidebar.time_input("Scenario Clock", key="sim_clock")
+
+    # Weather Context
+    st.sidebar.checkbox("🌧 Monsoon / Heavy Rain", key="rain_enabled", help="Reduces roadway friction and increases vehicle headway")
+
+    # Simulation Speed Control
+    st.sidebar.markdown(
+        '<div class="section-title">Simulation Speed</div>', unsafe_allow_html=True
+    )
+    speed_options = [1, 2, 5, 10]
+    speed_labels = {1: "1x (Real-time)", 2: "2x", 5: "5x (Fast)", 10: "10x (Ultra)"}
+    curr_speed = st.session_state.get("sim_speed", 1)
+    new_speed = st.sidebar.radio(
+        "Playback Rate",
+        speed_options,
+        index=speed_options.index(curr_speed) if curr_speed in speed_options else 0,
+        format_func=lambda x: speed_labels.get(x, f"{x}x"),
+        horizontal=True,
+        key="sim_speed_radio"
+    )
+    st.session_state.sim_speed = new_speed
 
     st.sidebar.markdown(
         '<div class="section-title">Simulation Control</div>', unsafe_allow_html=True
@@ -109,6 +130,28 @@ def render_sidebar():
     if col4.button("↺ Reset", use_container_width=True, disabled=reset_disabled):
         _handle_reset()
 
+    # ITS Live Interventions (Emergency Preemption & Incidents)
+    st.sidebar.markdown(
+        '<div class="section-title">Scenario Interventions</div>', unsafe_allow_html=True
+    )
+    with st.sidebar.expander("🚨 ITS Event Injection", expanded=(status == STATUS_RUNNING)):
+        int_c1, int_c2 = st.columns(2)
+        with int_c1:
+            if st.button("🚑 Ambulance", use_container_width=True, disabled=(status != STATUS_RUNNING)):
+                res = api_client.inject_emergency_vehicle("ambulance")
+                if res:
+                    st.toast("🚑 Priority Ambulance Injected! Approaching signal preemption active.")
+        with int_c2:
+            if st.button("🚒 Fire Engine", use_container_width=True, disabled=(status != STATUS_RUNNING)):
+                res = api_client.inject_emergency_vehicle("fire_engine")
+                if res:
+                    st.toast("🚒 Fire Engine Dispatched! Green wave engaged.")
+
+        if st.button("⚠️ Inject Stalled Vehicle / Incident", use_container_width=True, disabled=(status != STATUS_RUNNING)):
+            res = api_client.inject_incident(duration=90)
+            if res:
+                st.toast("⚠️ Lane Choke Incident Injected! AI Diversion advisory active.")
+
     st.sidebar.markdown("---")
     _render_legend()
 
@@ -116,17 +159,15 @@ def render_sidebar():
         st.sidebar.error(st.session_state.error_message)
 
 
-
-
-
 def _handle_start():
     try:
-        api_client.reset_simulation()
-        api_client.initialize_simulation(st.session_state.city, st.session_state.junction)
-        api_client.start_simulation()
-        reset_history()
-        st.session_state.sim_status = STATUS_RUNNING
-        st.session_state.error_message = None
+        with st.spinner("Initializing live traffic snapshot..."):
+            api_client.reset_simulation()
+            api_client.initialize_simulation(st.session_state.city, st.session_state.junction, use_warmstart=True)
+            api_client.start_simulation(use_warmstart=True)
+            reset_history()
+            st.session_state.sim_status = STATUS_RUNNING
+            st.session_state.error_message = None
     except Exception as exc:
         st.session_state.error_message = f"Failed to start simulation: {exc}"
         st.session_state.sim_status = STATUS_STOPPED
@@ -155,13 +196,15 @@ def _handle_reset():
 
 def _render_legend():
     st.sidebar.markdown(
-        '<div class="section-title">Vehicle Legend</div>', unsafe_allow_html=True
+        '<div class="section-title">Chennai Vehicle Mix</div>', unsafe_allow_html=True
     )
     legend_items = [
-        ("#00E5FF", "Passenger Car"),
-        ("#F59E0B", "Bus"),
-        ("#EF4444", "Truck"),
-        ("#8B5CF6", "Motorcycle"),
+        ("#00E5FF", "Passenger Car (25%)"),
+        ("#FFC300", "Auto-Rickshaw (20%)"),
+        ("#8B5CF6", "Two-Wheeler / Moto (42%)"),
+        ("#F59E0B", "MTC Bus (8%)"),
+        ("#EF4444", "Commercial Truck (5%)"),
+        ("#FF1E1E", "Emergency Vehicle"),
     ]
     for color, label in legend_items:
         st.sidebar.markdown(

@@ -1,18 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<!-- generated on 2026-08-21T22:21:30.439549+05:30 by Eclipse SUMO sumo 1.27.1
+<!-- generated on 2026-11-16T22:12:28.597125+05:30 by Eclipse SUMO sumo 1.27.1
 <sumoConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/sumoConfiguration.xsd">
 
     <input>
         <net-file value="C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\kathipara\network.net.xml"/>
         <route-files value="C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\kathipara\routes.rou.xml"/>
         <additional-files value="C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\kathipara\osm.poly.xml,C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\kathipara\output.add.xml"/>
+        <load-state value="C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\kathipara\warmstart_kathipara.xml"/>
     </input>
 
     <output>
         <tripinfo-output value="C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\kathipara\tripinfos.xml"/>
         <statistic-output value="C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\kathipara\stats.xml"/>
     </output>
+
+    <time>
+        <begin value="120.00"/>
+    </time>
 
     <processing>
         <ignore-route-errors value="true"/>
@@ -26,12 +31,14 @@
 
     <report>
         <verbose value="true"/>
+        <no-warnings value="true"/>
+        <duration-log.disable value="true"/>
         <duration-log.statistics value="true"/>
         <no-step-log value="true"/>
     </report>
 
     <traci_server>
-        <remote-port value="51606"/>
+        <remote-port value="59941"/>
     </traci_server>
 
     <gui_only>

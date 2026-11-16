@@ -21,11 +21,15 @@ def init_session_state():
         "city": DEFAULT_CITY,
         "junction": DEFAULT_JUNCTION,
         "sim_date": datetime.date.today(),
-        "sim_clock": datetime.datetime.now().time(),
+        "sim_clock": datetime.time(8, 30),  # Default to morning rush 8:30 AM
+        "sim_speed": 1,
+        "rain_enabled": False,
         "initialized": False,
         "latest_response": None,
         "error_message": None,
         "step_count": 0,
+        "audit_log": [],
+        "alerts": [],
         "history": {
             "time": [],
             "vehicle_count": [],
@@ -51,7 +55,7 @@ def push_history(metrics: dict, decision: dict):
     h["average_speed"].append(metrics.get("average_speed", 0))
     h["moving_vehicles"].append(metrics.get("moving_vehicles", 0))
     h["stopped_vehicles"].append(metrics.get("stopped_vehicles", 0))
-    h["queue_length"].append(metrics.get("stopped_vehicles", 0))  # proxy: no dedicated field from backend
+    h["queue_length"].append(metrics.get("stopped_vehicles", 0))
 
     delay = decision.get("Estimated_Delay_Min", None)
     signal = decision.get("Recommended_Signal_Time", None)
@@ -68,6 +72,9 @@ def reset_history():
         st.session_state.history[key] = []
     st.session_state.step_count = 0
     st.session_state.latest_response = None
+    st.session_state["_last_valid_vehicles"] = []
+    st.session_state["_last_valid_tls"] = []
+    st.session_state.pop("_map_view_state", None)
 
 
 def _safe_float(value, default=0.0):
@@ -75,6 +82,6 @@ def _safe_float(value, default=0.0):
         if value is None:
             return default
         value = float(value)
-        return default if value != value else value  # NaN != NaN
+        return default if value != value else value
     except (TypeError, ValueError):
         return default

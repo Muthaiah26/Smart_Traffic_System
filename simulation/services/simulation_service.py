@@ -19,7 +19,7 @@ class SimulationService:
         self.running = False
         self._step_lock = threading.Lock()
 
-    def initialize(self, city="chennai", junction="gemini"):
+    def initialize(self, city="chennai", junction="gemini", use_warmstart=True):
         with self._step_lock:
             # Force stop and destroy any existing SUMO / TraCI instance
             if self.controller is not None:
@@ -49,24 +49,46 @@ class SimulationService:
             self.controller = SimulationController(config_path)
             self.controller.load_decision_file(decision_path)
 
-    def start(self):
+    def start(self, use_warmstart=True):
         with self._step_lock:
             if self.controller is None:
                 raise Exception("Simulation not initialized.")
-            self.controller.start()
+            self.controller.start(use_warmstart=use_warmstart)
             self.running = True
             print("Simulation Service Started")
 
-    def run_step(self):
+    def run_step(self, num_steps=1, scenario_time=None, rain_flag=0):
         with self._step_lock:
             try:
                 if not self.running or self.controller is None:
                     return error_response("Simulation Not Running")
-                state = self.controller.run_step()
+                state = self.controller.run_step(
+                    num_steps=num_steps,
+                    scenario_time=scenario_time,
+                    rain_flag=rain_flag
+                )
                 return success_response(state)
             except Exception as e:
                 self.running = False
                 return error_response(str(e))
+
+    def inject_emergency_vehicle(self, vtype="ambulance"):
+        with self._step_lock:
+            if self.controller is not None:
+                return self.controller.inject_emergency_vehicle(vtype)
+            return False
+
+    def inject_incident(self, edge_id=None, duration=90):
+        with self._step_lock:
+            if self.controller is not None:
+                return self.controller.inject_incident(edge_id, duration)
+            return False
+
+    def get_audit_log(self):
+        with self._step_lock:
+            if self.controller is not None:
+                return self.controller.get_audit_log()
+            return []
 
     def run(self, steps=100):
         history = []

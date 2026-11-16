@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<!-- generated on 2026-08-21T22:36:20.811416+05:30 by Eclipse SUMO sumo 1.27.1
+<!-- generated on 2026-11-15T22:41:07.530054+05:30 by Eclipse SUMO sumo 1.27.1
 <sumoConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/sumoConfiguration.xsd">
 
     <input>
-        <net-file value="C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\saidapet\network.net.xml"/>
-        <route-files value="C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\saidapet\routes.rou.xml"/>
-        <additional-files value="C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\saidapet\osm.poly.xml,C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\saidapet\output.add.xml"/>
+        <net-file value="simulation/networks/chennai/saidapet\network.net.xml"/>
+        <route-files value="simulation/networks/chennai/saidapet\routes.rou.xml"/>
+        <additional-files value="simulation/networks/chennai/saidapet\osm.poly.xml,simulation/networks/chennai/saidapet\output.add.xml"/>
     </input>
 
     <output>
-        <tripinfo-output value="C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\saidapet\tripinfos.xml"/>
-        <statistic-output value="C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\saidapet\stats.xml"/>
+        <tripinfo-output value="simulation/networks/chennai/saidapet\tripinfos.xml"/>
+        <statistic-output value="simulation/networks/chennai/saidapet\stats.xml"/>
     </output>
 
     <processing>
@@ -26,29 +26,31 @@
 
     <report>
         <verbose value="true"/>
+        <no-warnings value="true"/>
+        <duration-log.disable value="true"/>
         <duration-log.statistics value="true"/>
         <no-step-log value="true"/>
     </report>
 
     <traci_server>
-        <remote-port value="55141"/>
+        <remote-port value="58159"/>
     </traci_server>
 
     <gui_only>
-        <gui-settings-file value="C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\saidapet\osm.view.xml"/>
+        <gui-settings-file value="simulation/networks/chennai/saidapet\osm.view.xml"/>
     </gui_only>
 
 </sumoConfiguration>
 -->
 
 <statistics xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/statistic_file.xsd">
-    <performance clockBegin="2657.85" clockEnd="2663.80" clockDuration="5.95" traciDuration="4.36" realTimeFactor="2.02" vehicleUpdatesPerSecond="159.97" personUpdatesPerSecond="0.00" begin="0.00" end="12.00" duration="12.00"/>
-    <vehicles loaded="2863" inserted="160" running="160" waiting="0"/>
+    <performance clockBegin="4226.33" clockEnd="4227.88" clockDuration="1.55" traciDuration="0.00" realTimeFactor="77.32" vehicleUpdatesPerSecond="0.00" personUpdatesPerSecond="0.00" begin="0.00" end="120.00" duration="120.00"/>
+    <vehicles loaded="2863" inserted="1647" running="1581" waiting="56"/>
     <teleports total="0" jam="0" yield="0" wrongLane="0"/>
-    <safety collisions="0" emergencyStops="0" emergencyBraking="0"/>
+    <safety collisions="0" emergencyStops="0" emergencyBraking="1"/>
     <persons loaded="0" running="0" jammed="0"/>
     <personTeleports total="0" abortWait="0" wrongDest="0"/>
-    <vehicleTripStatistics count="0" routeLength="0.00" speed="0.00" duration="0.00" waitingTime="0.00" timeLoss="0.00" departDelay="0.00" departDelayWaiting="-1.00" totalTravelTime="0.00" totalDepartDelay="0.00"/>
+    <vehicleTripStatistics count="66" routeLength="644.82" speed="10.59" duration="57.88" waitingTime="1.15" timeLoss="15.41" departDelay="0.61" departDelayWaiting="-1.00" totalTravelTime="3820.00" totalDepartDelay="40.55"/>
     <pedestrianStatistics number="0" routeLength="0.00" duration="0.00" timeLoss="0.00"/>
     <rideStatistics number="0"/>
     <transportStatistics number="0"/>
