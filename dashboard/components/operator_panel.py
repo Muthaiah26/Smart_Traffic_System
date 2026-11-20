@@ -1,0 +1,229 @@
+"""
+TMC Live Operator Control Panel
+--------------------------------
+Intelligent Transportation Systems (ITS) Traffic Management Center (TMC)
+Signal Operator Console:
+- Live junction & signal controller telemetry
+- Reversible mode switching: AI ADAPTIVE, FIXED-TIME, MANUAL, FLASHING AMBER, ALL-RED
+- Manual phase forcing with enforced safety interlocks (4s amber + 2s all-red clearance)
+- Green phase adjustments (+/- 5s) bounded by legal limits [15s min, 90s max]
+- Emergency priority preemption & corridor green-wave trigger
+- Real-time incident injection & clearance
+- Operator audit trail and AI recommended vs applied comparison
+"""
+
+import streamlit as st
+from dashboard.config import COLORS
+from dashboard.utils.formatting import safe_get, clean, fmt_number
+from dashboard.utils import api_client
+
+
+def render_operator_panel():
+    st.markdown(
+        '<div class="section-title">🚦 TMC Traffic Signal Operator Console & Interventions</div>',
+        unsafe_allow_html=True,
+    )
+
+    response = st.session_state.latest_response
+    traffic_lights = safe_get(response, "traffic_lights", []) or []
+    decision = safe_get(response, "decision", {}) or {}
+    incidents = safe_get(response, "incidents", []) or []
+    audit_log = safe_get(response, "audit_log", []) or []
+
+    sim_running = (st.session_state.sim_status == "RUNNING")
+
+    if not traffic_lights:
+        st.markdown(
+            '<div class="glass-panel" style="color:#8B98AC; font-size:13px; text-align:center;">'
+            'TMC Operator Console is inactive. Start simulation to inspect live junction controllers and issue interventions.'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+        return
+
+    tl_ids = [tl.get("id", "") for tl in traffic_lights]
+    cur_selected_tl = st.session_state.get("operator_selected_tl", tl_ids[0])
+    if cur_selected_tl not in tl_ids:
+        cur_selected_tl = tl_ids[0]
+
+    # ── 1. CONTROLLER HEADER & STATUS STRIP ──────────────────────────
+    tl_dict = {tl.get("id"): tl for tl in traffic_lights}
+    active_tl = tl_dict.get(cur_selected_tl, traffic_lights[0])
+
+    curr_phase = active_tl.get("phase", 0)
+    next_phase = active_tl.get("next_phase", (curr_phase + 1) % 4)
+    rem_time = active_tl.get("remaining_duration", 0.0)
+    curr_state = active_tl.get("state", "")
+    curr_mode = active_tl.get("mode", "AI ADAPTIVE")
+    is_manual = active_tl.get("is_manual", False)
+    is_ai = active_tl.get("is_ai_override", False)
+
+    ai_rec_time = clean(decision.get("Recommended_Signal_Time", 50))
+    try:
+        ai_rec_time = float(ai_rec_time)
+    except (TypeError, ValueError):
+        ai_rec_time = 50.0
+
+    st.markdown(
+        f"""
+        <div class="glass-panel" style="margin-bottom:12px; padding:14px 18px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                <div>
+                    <span style="font-size:11px; text-transform:uppercase; color:#8B98AC; font-weight:600; letter-spacing:0.5px;">Target Junction Controller</span>
+                    <div style="font-size:16px; font-weight:700; color:#E8EDF5; font-family:'JetBrains Mono',monospace;">{cur_selected_tl}</div>
+                </div>
+                <div>
+                    <span style="font-size:11px; text-transform:uppercase; color:#8B98AC; font-weight:600; letter-spacing:0.5px;">Active Mode</span>
+                    <div style="font-size:14px; font-weight:700; color:{'#00E5FF' if curr_mode=='AI ADAPTIVE' else ('#F59E0B' if curr_mode=='MANUAL' else '#EF4444')};">
+                        {'⚡ ' if curr_mode=='AI ADAPTIVE' else ('🎮 ' if curr_mode=='MANUAL' else '🛑 ')}{curr_mode}
+                    </div>
+                </div>
+                <div>
+                    <span style="font-size:11px; text-transform:uppercase; color:#8B98AC; font-weight:600; letter-spacing:0.5px;">Current / Next Phase</span>
+                    <div style="font-size:14px; font-weight:700; color:#E8EDF5; font-family:'JetBrains Mono',monospace;">Phase {curr_phase} &rarr; Phase {next_phase}</div>
+                </div>
+                <div>
+                    <span style="font-size:11px; text-transform:uppercase; color:#8B98AC; font-weight:600; letter-spacing:0.5px;">Phase Countdown</span>
+                    <div style="font-size:16px; font-weight:800; color:#00E5FF; font-family:'JetBrains Mono',monospace;">{rem_time:.1f}s</div>
+                </div>
+                <div>
+                    <span style="font-size:11px; text-transform:uppercase; color:#8B98AC; font-weight:600; letter-spacing:0.5px;">AI Plan vs Actual</span>
+                    <div style="font-size:13px; font-weight:600; color:#8B98AC;">
+                        Rec: <b style="color:#00E5FF;">{ai_rec_time:.0f}s</b> | Act: <b style="color:#E8EDF5;">{rem_time:.0f}s</b>
+                    </div>
+                </div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    # ── 2. OPERATOR CONTROLS (MODE SWITCHING & PHASE INTERVENTIONS) ─
+    c_left, c_right = st.columns([1.8, 1.2], gap="medium")
+
+    with c_left:
+        st.caption("🎮 <b>SIGNAL MODE OVERRIDE</b> (Reversible • Safety interlocks enforced)", unsafe_allow_html=True)
+        m_col1, m_col2, m_col3, m_col4, m_col5 = st.columns(5)
+
+        with m_col1:
+            if st.button("⚡ AI Adaptive", use_container_width=True, disabled=not sim_running):
+                res = api_client.set_signal_mode(cur_selected_tl, "AI ADAPTIVE")
+                st.session_state["signal_mode"] = "AI ADAPTIVE"
+                st.toast(res.get("message", "Switched to AI ADAPTIVE mode."))
+
+        with m_col2:
+            if st.button("⏱ Fixed-Time", use_container_width=True, disabled=not sim_running):
+                res = api_client.set_signal_mode(cur_selected_tl, "FIXED-TIME")
+                st.session_state["signal_mode"] = "FIXED-TIME"
+                st.toast(res.get("message", "Switched to FIXED-TIME mode."))
+
+        with m_col3:
+            if st.button("🎮 Manual", use_container_width=True, disabled=not sim_running):
+                res = api_client.set_signal_mode(cur_selected_tl, "MANUAL")
+                st.session_state["signal_mode"] = "MANUAL"
+                st.toast(res.get("message", "Switched to MANUAL mode (120s auto-expiry active)."))
+
+        with m_col4:
+            if st.button("⚠️ Flashing", use_container_width=True, disabled=not sim_running):
+                res = api_client.set_signal_mode(cur_selected_tl, "FLASHING AMBER")
+                st.session_state["signal_mode"] = "FLASHING AMBER"
+                st.toast(res.get("message", "Caution: Flashing amber active."))
+
+        with m_col5:
+            if st.button("🛑 All-Red", use_container_width=True, disabled=not sim_running):
+                res = api_client.set_signal_mode(cur_selected_tl, "ALL-RED")
+                st.session_state["signal_mode"] = "ALL-RED"
+                st.toast(res.get("message", "Emergency: All-Red Hold engaged."))
+
+        st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
+        st.caption("⏱ <b>PHASE MODULATION & FORCING</b> (Safety Bounds: Min 15s, Max 90s, Amber 4s, All-Red 2s)", unsafe_allow_html=True)
+
+        p_col1, p_col2, p_col3, p_col4 = st.columns([1, 1, 1, 1])
+        with p_col1:
+            if st.button("➕ Extend Green (+5s)", use_container_width=True, disabled=not sim_running):
+                res = api_client.extend_green(cur_selected_tl, 5.0)
+                if res.get("success"):
+                    st.toast(f"✅ Green extended: {res.get('message')}")
+                else:
+                    st.warning(res.get("message"))
+
+        with p_col2:
+            if st.button("➖ Shorten Green (-5s)", use_container_width=True, disabled=not sim_running):
+                res = api_client.extend_green(cur_selected_tl, -5.0)
+                if res.get("success"):
+                    st.toast(f"✅ Green adjusted: {res.get('message')}")
+                else:
+                    st.warning(res.get("message"))
+
+        with p_col3:
+            target_phase_select = st.selectbox(
+                "Force Phase",
+                options=[0, 1, 2, 3],
+                format_func=lambda p: f"Phase {p}",
+                label_visibility="collapsed",
+                key="force_phase_select",
+            )
+            if st.button("▶ Force Phase Now", use_container_width=True, disabled=not sim_running):
+                res = api_client.force_phase(cur_selected_tl, target_phase_select)
+                if res.get("success"):
+                    st.toast(f"🛡 {res.get('message')}")
+                else:
+                    st.warning(res.get("message"))
+
+        with p_col4:
+            if st.button("↩ Release to AI", use_container_width=True, disabled=not sim_running):
+                res = api_client.release_control(cur_selected_tl)
+                st.session_state["signal_mode"] = "AI ADAPTIVE"
+                st.toast(res.get("message", "Control released back to AI."))
+
+    with c_right:
+        st.caption("🚨 <b>EMERGENCY CORRIDOR & INCIDENT MANAGEMENT</b>", unsafe_allow_html=True)
+
+        e_col1, e_col2 = st.columns(2)
+        with e_col1:
+            if st.button("🚨 Emergency Green Wave", use_container_width=True, disabled=not sim_running):
+                res = api_client.trigger_preemption(cur_selected_tl)
+                if res.get("success"):
+                    st.toast(f"🚨 Preemption engaged: {res.get('message')}")
+                else:
+                    st.warning(res.get("message"))
+
+        with e_col2:
+            if incidents:
+                if st.button("✅ Clear Roadway Incident", use_container_width=True, disabled=not sim_running):
+                    res = api_client.clear_incident()
+                    st.toast(res.get("message", "Incident cleared."))
+            else:
+                if st.button("⚠️ Inject Stalled Vehicle", use_container_width=True, disabled=not sim_running):
+                    res = api_client.inject_incident(duration=90)
+                    st.toast("⚠️ Lane choke injected! AI diversion advisory engaged.")
+
+        # Controller selector dropdown
+        st.markdown("<div style='height:4px;'></div>", unsafe_allow_html=True)
+        selected = st.selectbox(
+            "Select Controller to Inspect",
+            tl_ids,
+            index=tl_ids.index(cur_selected_tl) if cur_selected_tl in tl_ids else 0,
+            key="operator_tl_selector"
+        )
+        st.session_state["operator_selected_tl"] = selected
+
+    # ── 3. OPERATOR AUDIT TRAIL ──────────────────────────────────────
+    with st.expander("📋 TMC Command Audit Trail & Interlock Event Log", expanded=False):
+        if audit_log:
+            log_entries = list(reversed(audit_log[-12:]))
+            for item in log_entries:
+                t = item.get("time", 0.0)
+                evt = item.get("event", "")
+                sev = item.get("severity", "INFO")
+                color = "#22C55E" if sev == "INFO" else ("#F59E0B" if sev == "WARNING" else "#EF4444")
+                st.markdown(
+                    f"<div style='font-family:\"JetBrains Mono\",monospace; font-size:11.5px; padding:3px 0; border-bottom:1px solid rgba(255,255,255,0.05);'>"
+                    f"<span style='color:#8B98AC;'>T+{t:.1f}s</span> &nbsp; "
+                    f"<span style='color:{color}; font-weight:700;'>[{sev}]</span> &nbsp; "
+                    f"<span style='color:#E8EDF5;'>{evt}</span>"
+                    f"</div>",
+                    unsafe_allow_html=True,
+                )
+        else:
+            st.caption("No manual operator interventions logged in this session.")

@@ -86,17 +86,30 @@ def render_sidebar():
     # Weather Context
     st.sidebar.checkbox("🌧 Monsoon / Heavy Rain", key="rain_enabled", help="Reduces roadway friction and increases vehicle headway")
 
-    # Simulation Speed Control
+    # 3D Visuals & Render Quality
+    st.sidebar.markdown(
+        '<div class="section-title">3D Visualization Mode</div>', unsafe_allow_html=True
+    )
+    st.sidebar.radio(
+        "Render Quality",
+        ["3D Models", "Simple Shapes"],
+        index=0 if st.session_state.get("render_quality", "3D Models") == "3D Models" else 1,
+        key="render_quality",
+        horizontal=True,
+        help="Switch between realistic low-poly 3D models (ScenegraphLayer) and lightweight volumetric extruded polygons"
+    )
+
+    # Simulation Speed Control (True Real-Time Pacing)
     st.sidebar.markdown(
         '<div class="section-title">Simulation Speed</div>', unsafe_allow_html=True
     )
-    speed_options = [1, 2, 5, 10]
-    speed_labels = {1: "1x (Real-time)", 2: "2x", 5: "5x (Fast)", 10: "10x (Ultra)"}
-    curr_speed = st.session_state.get("sim_speed", 1)
+    speed_options = [0.5, 1.0, 2.0, 5.0]
+    speed_labels = {0.5: "0.5x (Slow-mo)", 1.0: "1x (Real-time)", 2.0: "2x", 5.0: "5x (Fast)"}
+    curr_speed = float(st.session_state.get("sim_speed", 1.0))
     new_speed = st.sidebar.radio(
         "Playback Rate",
         speed_options,
-        index=speed_options.index(curr_speed) if curr_speed in speed_options else 0,
+        index=speed_options.index(curr_speed) if curr_speed in speed_options else 1,
         format_func=lambda x: speed_labels.get(x, f"{x}x"),
         horizontal=True,
         key="sim_speed_radio"

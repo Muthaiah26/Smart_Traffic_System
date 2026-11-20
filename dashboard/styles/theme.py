@@ -219,20 +219,32 @@ def inject_global_css():
             margin-top: 10px;
         }}
 
-        /* ---------- Sidebar controls ---------- */
+        /* ---------- Buttons & Interactive Controls ---------- */
         div[data-testid="stButton"] > button {{
             border-radius: 9px;
             border: 1px solid {c['border_strong']};
             background: rgba(255,255,255,0.03);
             color: {c['text_primary']};
             font-weight: 600;
-            font-size: 13px;
+            font-size: 12.5px;
+            padding: 5px 12px;
             transition: all 0.18s ease;
         }}
         div[data-testid="stButton"] > button:hover {{
             border-color: {c['accent_cyan']};
             color: {c['accent_cyan']};
-            background: rgba(0,229,255,0.06);
+            background: rgba(0,229,255,0.08);
+            box-shadow: 0 0 12px rgba(0,229,255,0.20);
+        }}
+        div[data-testid="stButton"] > button:active {{
+            transform: scale(0.98);
+        }}
+
+        /* ---------- Custom Expander & Selectbox ---------- */
+        div[data-testid="stExpander"] {{
+            border: 1px solid {c['border']};
+            border-radius: 10px;
+            background: {c['bg_glass']};
         }}
 
         /* ---------- Misc ---------- */

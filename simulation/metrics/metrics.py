@@ -21,10 +21,18 @@ class MetricsEngine:
                 "simulation_time": sim_time,
                 "vehicle_count": 0,
                 "average_speed": 0,
+                "average_speed_kmh": 0.0,
                 "maximum_speed": 0,
+                "maximum_speed_kmh": 0.0,
                 "minimum_speed": 0,
+                "minimum_speed_kmh": 0.0,
                 "stopped_vehicles": 0,
                 "moving_vehicles": 0,
+                "stopped_percent": 0.0,
+                "inflow_per_minute": stats.get("inflow_per_minute", 0) if isinstance(stats, dict) else 0,
+                "outflow_per_minute": stats.get("outflow_per_minute", 0) if isinstance(stats, dict) else 0,
+                "throughput_per_minute": stats.get("throughput_per_minute", 0) if isinstance(stats, dict) else 0,
+                "queue_length": 0,
                 "average_waiting_time": 0
             }
 
@@ -40,14 +48,28 @@ class MetricsEngine:
             else:
                 moving += 1
 
+        mean_spd = statistics.mean(speeds) if speeds else 0.0
+        max_spd = max(speeds) if speeds else 0.0
+        min_spd = min(speeds) if speeds else 0.0
+        inflow = stats.get("inflow_per_minute", 0) if isinstance(stats, dict) else 0
+        outflow = stats.get("outflow_per_minute", 0) if isinstance(stats, dict) else 0
+
         metrics = {
             "simulation_time": sim_time,
             "vehicle_count": len(vehicles),
-            "average_speed": round(statistics.mean(speeds), 2),
-            "maximum_speed": round(max(speeds), 2),
-            "minimum_speed": round(min(speeds), 2),
+            "average_speed": round(mean_spd, 2),
+            "average_speed_kmh": round(mean_spd * 3.6, 1),
+            "maximum_speed": round(max_spd, 2),
+            "maximum_speed_kmh": round(max_spd * 3.6, 1),
+            "minimum_speed": round(min_spd, 2),
+            "minimum_speed_kmh": round(min_spd * 3.6, 1),
             "moving_vehicles": moving,
             "stopped_vehicles": stopped,
+            "stopped_percent": round((stopped / len(vehicles) * 100), 1) if vehicles else 0.0,
+            "inflow_per_minute": inflow,
+            "outflow_per_minute": outflow,
+            "throughput_per_minute": outflow,
+            "queue_length": stopped,
             "average_waiting_time": 0
         }
 

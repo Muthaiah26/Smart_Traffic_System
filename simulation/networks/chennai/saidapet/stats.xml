@@ -1,17 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<!-- generated on 2026-11-15T22:41:07.530054+05:30 by Eclipse SUMO sumo 1.27.1
+<!-- generated on 2026-11-20T16:21:46.020204+05:30 by Eclipse SUMO sumo 1.27.1
 <sumoConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/sumoConfiguration.xsd">
 
     <input>
-        <net-file value="simulation/networks/chennai/saidapet\network.net.xml"/>
-        <route-files value="simulation/networks/chennai/saidapet\routes.rou.xml"/>
-        <additional-files value="simulation/networks/chennai/saidapet\osm.poly.xml,simulation/networks/chennai/saidapet\output.add.xml"/>
+        <net-file value="C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\saidapet\network.net.xml"/>
+        <route-files value="C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\saidapet\routes.rou.xml"/>
+        <additional-files value="C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\saidapet\osm.poly.xml,C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\saidapet\output.add.xml"/>
+        <load-state value="C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\saidapet\warmstart_saidapet.xml"/>
     </input>
 
     <output>
-        <tripinfo-output value="simulation/networks/chennai/saidapet\tripinfos.xml"/>
-        <statistic-output value="simulation/networks/chennai/saidapet\stats.xml"/>
+        <tripinfo-output value="C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\saidapet\tripinfos.xml"/>
+        <statistic-output value="C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\saidapet\stats.xml"/>
     </output>
 
     <processing>
@@ -33,24 +34,24 @@
     </report>
 
     <traci_server>
-        <remote-port value="58159"/>
+        <remote-port value="59011"/>
     </traci_server>
 
     <gui_only>
-        <gui-settings-file value="simulation/networks/chennai/saidapet\osm.view.xml"/>
+        <gui-settings-file value="C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\saidapet\osm.view.xml"/>
     </gui_only>
 
 </sumoConfiguration>
 -->
 
 <statistics xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/statistic_file.xsd">
-    <performance clockBegin="4226.33" clockEnd="4227.88" clockDuration="1.55" traciDuration="0.00" realTimeFactor="77.32" vehicleUpdatesPerSecond="0.00" personUpdatesPerSecond="0.00" begin="0.00" end="120.00" duration="120.00"/>
-    <vehicles loaded="2863" inserted="1647" running="1581" waiting="56"/>
+    <performance clockBegin="2274.31" clockEnd="2276.76" clockDuration="2.46" traciDuration="0.00" realTimeFactor="2.04" vehicleUpdatesPerSecond="0.00" personUpdatesPerSecond="0.00" begin="120.00" end="125.00" duration="5.00"/>
+    <vehicles loaded="2874" inserted="1720" running="1646" waiting="65"/>
     <teleports total="0" jam="0" yield="0" wrongLane="0"/>
-    <safety collisions="0" emergencyStops="0" emergencyBraking="1"/>
+    <safety collisions="0" emergencyStops="0" emergencyBraking="0"/>
     <persons loaded="0" running="0" jammed="0"/>
     <personTeleports total="0" abortWait="0" wrongDest="0"/>
-    <vehicleTripStatistics count="66" routeLength="644.82" speed="10.59" duration="57.88" waitingTime="1.15" timeLoss="15.41" departDelay="0.61" departDelayWaiting="-1.00" totalTravelTime="3820.00" totalDepartDelay="40.55"/>
+    <vehicleTripStatistics count="8" routeLength="790.24" speed="10.54" duration="77.12" waitingTime="4.75" timeLoss="25.36" departDelay="1.34" departDelayWaiting="-1.00" totalTravelTime="617.00" totalDepartDelay="10.71"/>
     <pedestrianStatistics number="0" routeLength="0.00" duration="0.00" timeLoss="0.00"/>
     <rideStatistics number="0"/>
     <transportStatistics number="0"/>

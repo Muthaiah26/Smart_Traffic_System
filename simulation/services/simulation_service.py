@@ -84,6 +84,42 @@ class SimulationService:
                 return self.controller.inject_incident(edge_id, duration)
             return False
 
+    def clear_incident(self, edge_id=None):
+        with self._step_lock:
+            if self.controller is not None:
+                return self.controller.clear_incident(edge_id)
+            return {"success": False, "message": "Simulation not initialized."}
+
+    def set_signal_mode(self, tl_id, mode):
+        with self._step_lock:
+            if self.controller is not None:
+                return self.controller.set_signal_mode(tl_id, mode)
+            return {"success": False, "message": "Simulation not initialized."}
+
+    def force_phase(self, tl_id, target_phase):
+        with self._step_lock:
+            if self.controller is not None:
+                return self.controller.force_phase(tl_id, target_phase)
+            return {"success": False, "message": "Simulation not initialized."}
+
+    def extend_green(self, tl_id, delta_seconds):
+        with self._step_lock:
+            if self.controller is not None:
+                return self.controller.extend_green(tl_id, delta_seconds)
+            return {"success": False, "message": "Simulation not initialized."}
+
+    def release_control(self, tl_id):
+        with self._step_lock:
+            if self.controller is not None:
+                return self.controller.release_control(tl_id)
+            return {"success": False, "message": "Simulation not initialized."}
+
+    def trigger_preemption(self, tl_id, approach_lane=None):
+        with self._step_lock:
+            if self.controller is not None:
+                return self.controller.trigger_preemption(tl_id, approach_lane)
+            return {"success": False, "message": "Simulation not initialized."}
+
     def get_audit_log(self):
         with self._step_lock:
             if self.controller is not None:

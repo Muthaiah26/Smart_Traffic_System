@@ -58,6 +58,36 @@ def inject_incident(edge_id: str = None, duration: int = 90):
     return service.inject_incident(edge_id=edge_id, duration=duration)
 
 
+def clear_incident(edge_id: str = None):
+    service = get_service()
+    return service.clear_incident(edge_id=edge_id)
+
+
+def set_signal_mode(tl_id: str, mode: str):
+    service = get_service()
+    return service.set_signal_mode(tl_id=tl_id, mode=mode)
+
+
+def force_phase(tl_id: str, target_phase: int):
+    service = get_service()
+    return service.force_phase(tl_id=tl_id, target_phase=target_phase)
+
+
+def extend_green(tl_id: str, delta_seconds: float):
+    service = get_service()
+    return service.extend_green(tl_id=tl_id, delta_seconds=delta_seconds)
+
+
+def release_control(tl_id: str):
+    service = get_service()
+    return service.release_control(tl_id=tl_id)
+
+
+def trigger_preemption(tl_id: str, approach_lane: str = None):
+    service = get_service()
+    return service.trigger_preemption(tl_id=tl_id, approach_lane=approach_lane)
+
+
 def get_audit_log():
     service = get_service()
     return service.get_audit_log()

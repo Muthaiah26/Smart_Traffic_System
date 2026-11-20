@@ -20,6 +20,7 @@ from dashboard.components.header import render_header
 from dashboard.components.sidebar import render_sidebar
 from dashboard.components.kpi_cards import render_kpi_cards
 from dashboard.components.map_view import render_map
+from dashboard.components.operator_panel import render_operator_panel
 from dashboard.components.ai_panel import render_ai_panel
 from dashboard.components.charts import render_charts
 
@@ -56,7 +57,7 @@ def live_section():
             st.toast(f"Simulation reached step limit ({MAX_SIMULATION_STEPS}) and stopped.")
         else:
             try:
-                speed = int(st.session_state.get("sim_speed", 1))
+                speed = float(st.session_state.get("sim_speed", 1.0))
                 scenario_clock = st.session_state.get("sim_clock", None)
                 rain_active = 1 if st.session_state.get("rain_enabled", False) else 0
 
@@ -67,7 +68,7 @@ def live_section():
                 )
                 if response.get("success"):
                     st.session_state.latest_response = response
-                    st.session_state.step_count += speed
+                    st.session_state.step_count += 1
                     push_history(response.get("metrics", {}) or {}, response.get("decision", {}) or {})
                     st.session_state.error_message = None
                 else:
@@ -82,6 +83,8 @@ def live_section():
         render_kpi_cards()
         st.write("")
         render_map()
+        st.write("")
+        render_operator_panel()
         st.write("")
         render_charts()
 
