@@ -43,8 +43,8 @@ def fmt_number(value, decimals=1, unit=""):
     if math.isnan(value):
         return "—"
     if decimals == 0:
-        return f"{int(round(value))}{unit}"
-    return f"{value:.{decimals}f}{unit}"
+        return f"{int(round(value)):,}{unit}"
+    return f"{value:,.{decimals}f}{unit}"
 
 
 def fmt_time(seconds):

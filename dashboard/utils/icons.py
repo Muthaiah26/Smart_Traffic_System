@@ -9,18 +9,19 @@ import math
 
 _METERS_PER_DEG_LAT = 111_320.0
 
-# Real-world vehicle dimensions scaled for high visibility in 3D perspective
-_VISUAL_SCALE = 3.5
+# Real-world metric dimensions (1.0x = strictly lane-accurate to avoid visual collisions)
+_VISUAL_SCALE = 1.0
 
-# (shape, length_m, width_m, height_m) per classified vehicle type
+# (shape, length_m, width_m, height_m) strictly calibrated to stay lane-specific
+# Lane widths in urban road networks are 3.0m - 3.5m; widths below keep all vehicles lane-centered.
 _SHAPES = {
-    "car": ("triangle", 4.2 * _VISUAL_SCALE, 1.8 * _VISUAL_SCALE, 1.6),
-    "auto": ("rect", 2.8 * _VISUAL_SCALE, 1.4 * _VISUAL_SCALE, 1.9),
-    "emergency": ("rect", 5.5 * _VISUAL_SCALE, 2.2 * _VISUAL_SCALE, 2.6),
-    "bus": ("rect", 10.0 * _VISUAL_SCALE, 2.6 * _VISUAL_SCALE, 3.2),
-    "truck": ("rect", 8.0 * _VISUAL_SCALE, 2.6 * _VISUAL_SCALE, 3.4),
-    "motorcycle": ("triangle", 2.0 * _VISUAL_SCALE, 0.9 * _VISUAL_SCALE, 1.3),
-    "default": ("triangle", 3.5 * _VISUAL_SCALE, 1.6 * _VISUAL_SCALE, 1.6),
+    "car": ("triangle", 4.2 * _VISUAL_SCALE, 1.70 * _VISUAL_SCALE, 1.5),
+    "auto": ("rect", 2.8 * _VISUAL_SCALE, 1.35 * _VISUAL_SCALE, 1.7),
+    "emergency": ("rect", 5.2 * _VISUAL_SCALE, 1.90 * _VISUAL_SCALE, 2.3),
+    "bus": ("rect", 10.5 * _VISUAL_SCALE, 2.35 * _VISUAL_SCALE, 3.0),
+    "truck": ("rect", 8.0 * _VISUAL_SCALE, 2.35 * _VISUAL_SCALE, 3.1),
+    "motorcycle": ("triangle", 1.9 * _VISUAL_SCALE, 0.75 * _VISUAL_SCALE, 1.3),
+    "default": ("triangle", 3.8 * _VISUAL_SCALE, 1.60 * _VISUAL_SCALE, 1.5),
 }
 
 
@@ -49,12 +50,14 @@ def get_vehicle_elevation(vtype: str) -> float:
     return _SHAPES.get(vtype, _SHAPES["default"])[3]
 
 
-def build_vehicle_polygon(lat, lon, heading_deg, vtype):
+def build_vehicle_polygon(lat, lon, heading_deg, vtype, scale_mult=1.0):
     """
     Returns a list of [lon, lat] points forming a heading-rotated polygon.
     Optimized: computes trigonometric constants once per vehicle.
     """
     kind, length, width, _ = _SHAPES.get(vtype, _SHAPES["default"])
+    length = length * float(scale_mult)
+    width = width * float(scale_mult)
     h = math.radians(heading_deg or 0.0)
     sin_h, cos_h = math.sin(h), math.cos(h)
 

@@ -117,46 +117,72 @@ def inject_global_css():
         }}
 
         /* ---------- KPI cards ---------- */
+        .kpi-row {{
+            display: grid;
+            gap: 8px;
+            margin-bottom: 8px;
+            width: 100%;
+        }}
+        .kpi-row-5 {{
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+        }}
+        .kpi-row-4 {{
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+        }}
         .kpi-card {{
-            background: {c['bg_glass']};
-            backdrop-filter: blur(14px);
+            background: rgba(17, 25, 39, 0.85);
             border: 1px solid {c['border']};
             border-left: 3px solid var(--kpi-accent, {c['accent_cyan']});
-            border-radius: 12px;
-            padding: 13px 16px;
+            border-radius: 10px;
+            padding: 8px 12px;
+            min-height: 62px;
+            min-width: 0;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
             transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
-            height: 100%;
         }}
         .kpi-card:hover {{
-            transform: translateY(-3px);
-            box-shadow: 0 10px 24px rgba(0,0,0,0.4);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.35);
             border-color: {c['border_strong']};
         }}
         .kpi-label {{
-            font-size: 11px;
+            font-size: 10px;
             font-weight: 600;
-            letter-spacing: 0.6px;
+            letter-spacing: 0.5px;
             text-transform: uppercase;
             color: {c['text_muted']};
-            margin-bottom: 6px;
+            margin-bottom: 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }}
         .kpi-value {{
-            font-size: 25px;
+            font-size: 20px;
             font-weight: 800;
             color: {c['text_primary']};
             font-family: 'JetBrains Mono', monospace;
-            line-height: 1.1;
+            line-height: 1.15;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }}
         .kpi-unit {{
-            font-size: 13px;
-            color: {c['text_secondary']};
-            font-weight: 500;
-            margin-left: 4px;
-        }}
-        .kpi-sub {{
             font-size: 11.5px;
             color: {c['text_secondary']};
-            margin-top: 5px;
+            font-weight: 500;
+            margin-left: 3px;
+            white-space: nowrap;
+        }}
+        .kpi-sub {{
+            font-size: 10.5px;
+            color: {c['text_secondary']};
+            margin-top: 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }}
 
         /* ---------- Section titles ---------- */
@@ -180,7 +206,16 @@ def inject_global_css():
             display: inline-block;
         }}
 
-        /* ---------- AI recommendation panel ---------- */
+        /* ---------- AI recommendation panel (Anti-flicker / Static Container) ---------- */
+        .ai-panel-container {{
+            background: #111927;
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            border-radius: 14px;
+            padding: 16px 18px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.35);
+            margin-bottom: 12px;
+            /* Explicitly no backdrop-filter and no CSS transitions to prevent re-render blinking */
+        }}
         .ai-row {{
             display: flex;
             justify-content: space-between;

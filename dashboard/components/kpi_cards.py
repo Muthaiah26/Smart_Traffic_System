@@ -1,22 +1,28 @@
+"""
+Live ITS Traffic KPIs Component
+-------------------------------
+Compact, high-density traffic telemetry cards for ITS control room operations.
+Rendered in a 2-tier balanced grid (5 Flow metrics + 4 Queue/Throughput metrics)
+so all values, units, and labels fit comfortably without awkward wrapping.
+"""
+
 import streamlit as st
 
 from dashboard.config import COLORS
 from dashboard.utils.formatting import fmt_number, level_color, safe_get, clean
 
 
-def _card(label, value, unit="", accent=None, sub=None):
+def _card_html(label, value, unit="", accent=None, sub=None):
     accent = accent or COLORS["accent_cyan"]
+    unit_html = f'<span class="kpi-unit">{unit}</span>' if unit else ""
     sub_html = f'<div class="kpi-sub">{sub}</div>' if sub else ""
-    st.markdown(
-        f"""
-        <div class="kpi-card" style="--kpi-accent:{accent};">
-            <div class="kpi-label">{label}</div>
-            <div class="kpi-value">{value}<span class="kpi-unit">{unit}</span></div>
-            {sub_html}
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    return f"""
+    <div class="kpi-card" style="--kpi-accent:{accent};">
+        <div class="kpi-label">{label}</div>
+        <div class="kpi-value">{value}{unit_html}</div>
+        {sub_html}
+    </div>
+    """
 
 
 def render_kpi_cards():
@@ -42,73 +48,79 @@ def render_kpi_cards():
 
     signal_mode = st.session_state.get("signal_mode", "AI ADAPTIVE")
 
-    cols = st.columns(9)
-
-    with cols[0]:
-        _card(
+    # Tier 1: Real-Time Flow & AI Telemetry (5 cards)
+    row1 = [
+        _card_html(
             "Active Vehicles",
             fmt_number(vehicle_count, 0),
             accent=COLORS["accent_cyan"],
-            sub=f"▲ +{inflow}/m  ▼ -{outflow}/m"
-        )
-    with cols[1]:
-        _card(
+            sub=f"▲ +{inflow}/m &nbsp; ▼ -{outflow}/m",
+        ),
+        _card_html(
             "Avg Speed",
             fmt_number(avg_speed_kmh, 1),
-            " km/h",
+            unit=" km/h",
             accent=COLORS["accent_blue"],
-            sub=f"{avg_speed_ms:.1f} m/s flow"
-        )
-    with cols[2]:
-        _card(
+            sub=f"{avg_speed_ms:.1f} m/s flow",
+        ),
+        _card_html(
             "Congestion",
             congestion,
             accent=level_color(congestion, "congestion"),
-            sub="AI Model Index"
-        )
-    with cols[3]:
-        _card(
+            sub="AI Model Index",
+        ),
+        _card_html(
             "Signal Time",
             fmt_number(signal_time, 0) if signal_time is not None else "—",
-            " s",
+            unit=" s",
             accent=COLORS["accent_violet"],
-            sub=signal_mode
-        )
-    with cols[4]:
-        _card(
+            sub=signal_mode,
+        ),
+        _card_html(
             "Est. Delay",
             fmt_number(delay, 1) if delay is not None else "—",
-            " min",
+            unit=" min",
             accent=COLORS["warning"],
-            sub="Corridor wait"
-        )
-    with cols[5]:
-        _card(
+            sub="Corridor wait",
+        ),
+    ]
+
+    # Tier 2: Queue Dynamics & Network Throughput (4 cards)
+    row2 = [
+        _card_html(
             "Stopped Ratio",
             f"{stopped_pct:.0f}",
-            "%",
+            unit="%",
             accent=COLORS["danger"] if stopped_pct > 35 else COLORS["warning"],
-            sub="Queue density"
-        )
-    with cols[6]:
-        _card(
+            sub="Queue density",
+        ),
+        _card_html(
             "Queue Length",
             fmt_number(stopped, 0),
             accent=COLORS["danger"],
-            sub="At Stop Bars"
-        )
-    with cols[7]:
-        _card(
+            sub="At Stop Bars",
+        ),
+        _card_html(
             "Moving Platoon",
             fmt_number(moving, 0),
             accent=COLORS["success"],
-            sub="Free movement"
-        )
-    with cols[8]:
-        _card(
+            sub="Free movement",
+        ),
+        _card_html(
             "Throughput",
             fmt_number(outflow, 0),
-            "/min",
+            unit="/min",
             accent=COLORS["accent_cyan"],
-            sub="Junction clear"
-        )
+            sub="Junction clear",
+        ),
+    ]
+
+    kpi_html = f"""
+    <div class="kpi-row kpi-row-5">
+        {"".join(row1)}
+    </div>
+    <div class="kpi-row kpi-row-4">
+        {"".join(row2)}
+    </div>
+    """
+    st.markdown(kpi_html, unsafe_allow_html=True)

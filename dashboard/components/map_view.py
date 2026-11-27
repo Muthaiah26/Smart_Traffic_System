@@ -39,13 +39,26 @@ _LON_RANGE = (-180.0, 180.0)
 _DEFAULT_PITCH = 52
 
 # Low-poly GLTF 2.0 3D models served via Streamlit static file serving
+# (Leading slash required for Deck.gl iframe origin resolution)
 MODEL_URLS = {
-    "car": "app/static/models/car.glb",
-    "auto": "app/static/models/auto.glb",
-    "bus": "app/static/models/bus.glb",
-    "truck": "app/static/models/truck.glb",
-    "motorcycle": "app/static/models/motorcycle.glb",
-    "emergency": "app/static/models/ambulance.glb",
+    "car": "/app/static/models/car.glb",
+    "auto": "/app/static/models/auto.glb",
+    "bus": "/app/static/models/bus.glb",
+    "truck": "/app/static/models/truck.glb",
+    "motorcycle": "/app/static/models/motorcycle.glb",
+    "emergency": "/app/static/models/ambulance.glb",
+}
+
+# Real-world metric scaling factors calibrated strictly to standard lane width (3.0m - 3.5m).
+# Keeps every vehicle centered strictly within its lane boundaries without adjacent-lane collision:
+# Car: width ~1.65m, Auto: width ~1.30m, Bus: width ~2.32m, Truck: width ~2.32m, Motorcycle: width ~0.72m, Emergency: width ~1.88m
+MODEL_SCALES = {
+    "car": 1.10,
+    "auto": 0.88,
+    "bus": 1.55,
+    "truck": 1.55,
+    "motorcycle": 0.85,
+    "emergency": 1.25,
 }
 
 
@@ -73,8 +86,8 @@ def render_map():
     effective_vehicles = vehicles if vehicles else st.session_state.get("_last_valid_vehicles", [])
     effective_tls = traffic_lights if traffic_lights else st.session_state.get("_last_valid_tls", [])
 
-    # Map Toolbar: Control Room Camera & Layer Toggles
-    col_c1, col_c2, col_c3, col_c4 = st.columns([2, 1, 1, 1])
+    # Map Toolbar: Control Room Camera, Lane Scaling & Layer Toggles
+    col_c1, col_c2, col_c3, col_c4, col_c5 = st.columns([1.8, 1, 1, 1.2, 1])
     with col_c1:
         current_bearing = st.session_state.get("_map_bearing", 20)
         mode_label = st.session_state.get("render_quality", "3D Models")
@@ -95,6 +108,20 @@ def render_map():
             st.session_state.pop("_map_view_state", None)
             st.rerun()
     with col_c4:
+        scale_opt = st.selectbox(
+            "Vehicle Scale",
+            options=["Lane-Fit (1.0x)", "Compact (0.8x)", "Micro (0.6x)", "Enlarged (1.2x)"],
+            index=0,
+            key="sel_map_scale",
+            label_visibility="collapsed",
+        )
+        scale_mult = {
+            "Lane-Fit (1.0x)": 1.0,
+            "Compact (0.8x)": 0.8,
+            "Micro (0.6x)": 0.6,
+            "Enlarged (1.2x)": 1.2,
+        }.get(scale_opt, 1.0)
+    with col_c5:
         show_congest = st.checkbox("Congestion Tint", value=True, key="chk_congest")
 
     deck, diag = _build_deck(
@@ -103,6 +130,7 @@ def render_map():
         incidents,
         bearing=bearing,
         show_congest=show_congest,
+        scale_mult=scale_mult,
     )
     st.pydeck_chart(deck, use_container_width=True, height=560)
 
@@ -124,7 +152,7 @@ def _is_valid_latlon(lat, lon):
     return (_LAT_RANGE[0] <= lat <= _LAT_RANGE[1]) and (_LON_RANGE[0] <= lon <= _LON_RANGE[1])
 
 
-def _build_deck(vehicles, traffic_lights, incidents=None, bearing=20, show_congest=True):
+def _build_deck(vehicles, traffic_lights, incidents=None, bearing=20, show_congest=True, scale_mult=1.0):
     """
     Constructs an optimized, production-grade 3D PyDeck digital twin:
     1. 3D Low-Poly Vehicles (ScenegraphLayer per type with fallback to PolygonLayer)
@@ -182,31 +210,31 @@ def _build_deck(vehicles, traffic_lights, incidents=None, bearing=20, show_conge
         lon_sum += lon
         valid_count += 1
 
-        if use_3d_models:
-            # Heading in deck.gl ScenegraphLayer: yaw rotation around Z-axis
-            # In our GLB models, +Y is forward. SUMO heading is clockwise from North (0=North, 90=East).
-            # deck.gl yaw is counter-clockwise: yaw = (360 - heading) % 360
-            yaw = (360.0 - heading) % 360.0
-            v_by_type.setdefault(vtype, []).append({
-                "position": [round(lon, 6), round(lat, 6), 0.0],
-                "orientation": [0.0, round(yaw, 1), 0.0],
-                "id": vid,
-                "speed_kmh": speed_kmh,
-                "road": road_id,
-                "type": vtype.title(),
-            })
-        else:
-            elevation = get_vehicle_elevation(vtype)
-            polygon_fallback_points.append({
-                "position": [lon, lat],
-                "polygon": build_vehicle_polygon(lat, lon, heading, vtype),
-                "color": _vehicle_color(vtype),
-                "elevation": elevation,
-                "id": vid,
-                "speed_kmh": speed_kmh,
-                "road": road_id,
-                "type": vtype.title(),
-            })
+        # Orientation: SUMO heading is clockwise from North (0°=N, 90°=E).
+        # In Kenney 3D models (+Z front, +Y up), Deck.gl maps +Z to South (180°).
+        # Calibrated Deck.gl yaw rotates model along road heading:
+        yaw = (540.0 - heading) % 360.0
+        v_by_type.setdefault(vtype, []).append({
+            "position": [round(lon, 6), round(lat, 6), 0.0],
+            "orientation": [0.0, round(yaw, 1), 0.0],
+            "id": vid,
+            "speed_kmh": speed_kmh,
+            "road": road_id,
+            "type": vtype.title(),
+        })
+
+        # Pre-compute volumetric polygon fallback
+        elevation = get_vehicle_elevation(vtype)
+        polygon_fallback_points.append({
+            "position": [lon, lat],
+            "polygon": build_vehicle_polygon(lat, lon, heading, vtype, scale_mult=scale_mult),
+            "color": _vehicle_color(vtype),
+            "elevation": elevation,
+            "id": vid,
+            "speed_kmh": speed_kmh,
+            "road": road_id,
+            "type": vtype.title(),
+        })
 
     diag["valid"] = valid_count
 
@@ -215,6 +243,7 @@ def _build_deck(vehicles, traffic_lights, incidents=None, bearing=20, show_conge
         try:
             for vt, points in v_by_type.items():
                 if points and vt in MODEL_URLS:
+                    v_scale = round(MODEL_SCALES.get(vt, 1.0) * scale_mult, 3)
                     layers.append(pdk.Layer(
                         "ScenegraphLayer",
                         id=f"scenegraph-{vt}",
@@ -222,7 +251,7 @@ def _build_deck(vehicles, traffic_lights, incidents=None, bearing=20, show_conge
                         scenegraph=MODEL_URLS[vt],
                         get_position="position",
                         get_orientation="orientation",
-                        size_scale=1.0,
+                        size_scale=v_scale,
                         _lighting=repr("pbr"),
                         pickable=True,
                         auto_highlight=True,
@@ -495,7 +524,7 @@ def _build_deck(vehicles, traffic_lights, incidents=None, bearing=20, show_conge
         st.session_state["_map_view_state"] = {
             "latitude": c_lat,
             "longitude": c_lon,
-            "zoom": 16.6,
+            "zoom": 17.2,
             "pitch": _DEFAULT_PITCH,
             "bearing": bearing,
         }
@@ -517,7 +546,7 @@ def _build_deck(vehicles, traffic_lights, incidents=None, bearing=20, show_conge
             "boxShadow": "0 6px 20px rgba(0,0,0,0.45)",
         },
     }
-
+   
     deck = pdk.Deck(
         layers=layers,
         initial_view_state=view_state,

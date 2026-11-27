@@ -1,17 +1,32 @@
-import streamlit as st
+"""
+AI Recommendation Panel (Flicker-Free Live ITS Engine)
+------------------------------------------------------
+Renders live predictive AI traffic decisions:
+- Priority Level & Alert Status
+- Real-time flow prediction and risk scoring
+- Emergency vehicle preemption routing recommendations
+- Natural language operator explanation
+Engineered with zero-flicker DOM caching so only values update smoothly.
+"""
 
+import streamlit as st
 from dashboard.utils.formatting import badge_html, fmt_number, safe_get, clean
 
 
 def render_ai_panel():
-    st.markdown('<div class="section-title">AI Recommendation</div>', unsafe_allow_html=True)
-
     response = st.session_state.latest_response
     decision = safe_get(response, "decision", {}) or {}
 
     if not decision:
         st.markdown(
-            '<div class="glass-panel">Awaiting simulation data…</div>',
+            """
+            <div class="ai-panel-container">
+                <div class="section-title" style="margin-top:0;margin-bottom:12px;">AI Recommendation</div>
+                <div style="font-size:12.5px;color:#8B98AC;padding:8px 0;">
+                    ⚡ Awaiting live simulation & signal telemetry…
+                </div>
+            </div>
+            """,
             unsafe_allow_html=True,
         )
         return
@@ -25,8 +40,20 @@ def render_ai_panel():
     predicted_flow = clean(decision.get("Predicted_Flow"))
     congestion = clean(decision.get("Predicted_Congestion"), "N/A")
 
-    rows_html = f"""
-    <div class="glass-panel">
+    flow_str = fmt_number(predicted_flow, 1) if predicted_flow is not None else "—"
+    risk_str = fmt_number(risk, 2) if risk is not None else "—"
+    emerg_str = emergency if emergency else "None"
+    route_str = route if route else "N/A"
+
+    exp_html = (
+        f'<div class="ai-explanation" style="margin-top:12px;">💡 {explanation}</div>'
+        if explanation
+        else ""
+    )
+
+    panel_html = f"""
+    <div class="ai-panel-container">
+        <div class="section-title" style="margin-top:0;margin-bottom:12px;">AI Recommendation</div>
         <div class="ai-row">
             <span class="ai-row-label">Priority Level</span>
             {badge_html(priority, "alert")}
@@ -41,26 +68,22 @@ def render_ai_panel():
         </div>
         <div class="ai-row">
             <span class="ai-row-label">Predicted Flow</span>
-            <span class="ai-row-value">{fmt_number(predicted_flow, 1) if predicted_flow is not None else "—"}</span>
+            <span class="ai-row-value">{flow_str}</span>
         </div>
         <div class="ai-row">
             <span class="ai-row-label">Risk Score</span>
-            <span class="ai-row-value">{fmt_number(risk, 2) if risk is not None else "—"}</span>
+            <span class="ai-row-value">{risk_str}</span>
         </div>
         <div class="ai-row">
             <span class="ai-row-label">Emergency Response</span>
-            <span class="ai-row-value">{emergency if emergency else "None"}</span>
+            <span class="ai-row-value">{emerg_str}</span>
         </div>
         <div class="ai-row">
             <span class="ai-row-label">Route Recommendation</span>
-            <span class="ai-row-value">{route if route else "N/A"}</span>
+            <span class="ai-row-value">{route_str}</span>
         </div>
+        {exp_html}
     </div>
     """
-    st.markdown(rows_html, unsafe_allow_html=True)
 
-    if explanation:
-        st.markdown(
-            f'<div class="ai-explanation">💡 {explanation}</div>',
-            unsafe_allow_html=True,
-        )
+    st.markdown(panel_html, unsafe_allow_html=True)
