@@ -64,16 +64,16 @@ def render_charts():
     step_count = st.session_state.get("step_count", 0)
     sim_status = st.session_state.get("sim_status", "STOPPED")
 
-    # Optimization: When simulation is running, regenerate heavy Plotly figures
-    # every 3rd step (~0.75-1.0s) and reuse cached figures on intermediate ticks.
-    # This frees up 70% of browser main-thread time for 60 FPS 3D map animations!
+    # Optimization: Rebuild charts only when new simulation steps arrived
+    # since the last chart render so the 2s chart fragment always stays current.
     should_rebuild = (
         "_cached_chart_figs" not in st.session_state
-        or (step_count % 3 == 0)
+        or (step_count != st.session_state.get("_last_chart_step", -1))
         or (sim_status != STATUS_RUNNING)
     )
 
     if should_rebuild:
+        st.session_state["_last_chart_step"] = step_count
         x = h["time"]
 
         f1 = go.Figure(_line(x, h["vehicle_count"], "rgb(0,229,255)"))
@@ -98,12 +98,12 @@ def render_charts():
 
     c1, c2, c3, c4, c5 = st.columns(5)
     with c1:
-        st.plotly_chart(f1, use_container_width=True, config=c_opts)
+        st.plotly_chart(f1, use_container_width=True, config=c_opts, key="chart_veh_count")
     with c2:
-        st.plotly_chart(f2, use_container_width=True, config=c_opts)
+        st.plotly_chart(f2, use_container_width=True, config=c_opts, key="chart_avg_speed")
     with c3:
-        st.plotly_chart(f3, use_container_width=True, config=c_opts)
+        st.plotly_chart(f3, use_container_width=True, config=c_opts, key="chart_queue_len")
     with c4:
-        st.plotly_chart(f4, use_container_width=True, config=c_opts)
+        st.plotly_chart(f4, use_container_width=True, config=c_opts, key="chart_wait_veh")
     with c5:
-        st.plotly_chart(f5, use_container_width=True, config=c_opts)
+        st.plotly_chart(f5, use_container_width=True, config=c_opts, key="chart_est_delay")

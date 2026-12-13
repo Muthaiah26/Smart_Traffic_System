@@ -36,27 +36,72 @@ def inject_global_css():
             max-width: 1600px;
         }}
 
-        section[data-testid="stSidebar"] {{
+        section[data-testid="stSidebar"],
+        section[data-testid="stSidebar"][aria-expanded="false"],
+        section[data-testid="stSidebar"][aria-expanded="true"] {{
             background: linear-gradient(180deg, {c['bg_secondary']} 0%, {c['bg_primary']} 100%);
             border-right: 1px solid {c['border']};
+            min-width: 290px !important;
+            width: 290px !important;
+            max-width: 320px !important;
+            transform: none !important;
+            margin-left: 0 !important;
+            visibility: visible !important;
+            display: block !important;
+            position: relative !important;
+            z-index: 999 !important;
+        }}
+        section[data-testid="stSidebar"] > div {{
+            visibility: visible !important;
+            opacity: 1 !important;
         }}
         section[data-testid="stSidebar"] .block-container {{
             padding-top: 1.2rem;
         }}
-
-        /* ---------- Glass panel ---------- */
-        .glass-panel {{
-            background: {c['bg_glass']};
-            backdrop-filter: blur(18px);
-            -webkit-backdrop-filter: blur(18px);
-            border: 1px solid {c['border']};
-            border-radius: 14px;
-            padding: 16px 18px;
-            box-shadow: 0 8px 32px rgba(0,0,0,0.35);
-            transition: border-color 0.25s ease, transform 0.25s ease;
+        /* Hide sidebar collapse/expand controls so the sidebar stays permanently open */
+        [data-testid="stSidebarCollapseButton"],
+        [data-testid="collapsedControl"],
+        [data-testid="stExpandSidebarButton"] {{
+            display: none !important;
         }}
-        .glass-panel:hover {{
-            border-color: {c['border_strong']};
+
+        /* =====================================================================
+           ZERO-FLICKER PERSISTENT LIVE ENGINE (Anti-Blink CSS)
+           ===================================================================== */
+        *, *::before, *::after {{
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+        }}
+
+        /* Suppress Streamlit fragment unmount/mount flashing & stale-element dimming */
+        [data-stale="true"],
+        [data-stale="false"],
+        .stElementContainer,
+        [data-testid="stElementContainer"],
+        [data-testid="stFragment"],
+        [data-testid="stVerticalBlock"],
+        [data-testid="stHorizontalBlock"],
+        [data-testid="stColumn"],
+        [data-testid="element-container"],
+        [data-testid="stDeckGlJsonChart"],
+        [data-testid="stPlotlyChart"],
+        div[data-testid="stMarkdownContainer"] {{
+            opacity: 1 !important;
+            animation: none !important;
+            transition: none !important;
+        }}
+        [data-testid="stStatusWidget"] {{
+            visibility: hidden !important;
+        }}
+
+        /* Solid Static Panel - Replaces GPU-heavy blur filters that cause blinking */
+        .glass-panel {{
+            background: #111927;
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            border-radius: 12px;
+            padding: 14px 16px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.30);
+            /* Strictly no backdrop-filter and no transitions to prevent re-render flickering */
         }}
 
         /* ---------- Header ---------- */
@@ -116,7 +161,7 @@ def inject_global_css():
             border-radius: 8px;
         }}
 
-        /* ---------- KPI cards ---------- */
+        /* ---------- KPI cards (Static, Persistent & Anti-Blink) ---------- */
         .kpi-row {{
             display: grid;
             gap: 8px;
@@ -130,59 +175,75 @@ def inject_global_css():
             grid-template-columns: repeat(4, minmax(0, 1fr));
         }}
         .kpi-card {{
-            background: rgba(17, 25, 39, 0.85);
-            border: 1px solid {c['border']};
+            background: #111927;
+            border: 1px solid rgba(255, 255, 255, 0.09);
             border-left: 3px solid var(--kpi-accent, {c['accent_cyan']});
             border-radius: 10px;
-            padding: 8px 12px;
-            min-height: 62px;
+            padding: 10px 12px;
+            min-height: 76px;
+            height: 100%;
+            box-sizing: border-box;
             min-width: 0;
-            overflow: hidden;
             display: flex;
             flex-direction: column;
             justify-content: center;
-            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
-        }}
-        .kpi-card:hover {{
-            transform: translateY(-2px);
-            box-shadow: 0 8px 20px rgba(0,0,0,0.35);
-            border-color: {c['border_strong']};
+            /* Zero transitions or transforms to guarantee zero-flicker number updates */
         }}
         .kpi-label {{
             font-size: 10px;
             font-weight: 600;
             letter-spacing: 0.5px;
             text-transform: uppercase;
+            line-height: 1.25;
             color: {c['text_muted']};
-            margin-bottom: 2px;
+            margin-bottom: 3px;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }}
         .kpi-value {{
-            font-size: 20px;
+            font-size: 19px;
             font-weight: 800;
             color: {c['text_primary']};
             font-family: 'JetBrains Mono', monospace;
-            line-height: 1.15;
+            font-variant-numeric: tabular-nums;
+            line-height: 1.2;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }}
         .kpi-unit {{
-            font-size: 11.5px;
+            font-size: 11px;
             color: {c['text_secondary']};
             font-weight: 500;
             margin-left: 3px;
             white-space: nowrap;
         }}
         .kpi-sub {{
-            font-size: 10.5px;
+            font-size: 10px;
+            line-height: 1.3;
             color: {c['text_secondary']};
-            margin-top: 2px;
+            margin-top: 3px;
+            padding-bottom: 1px;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
+        }}
+
+        /* ---------- Operator Status Strip & Telemetry Containers ---------- */
+        .operator-status-strip {{
+            background: #111927;
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            border-radius: 12px;
+            padding: 12px 18px;
+            margin-bottom: 12px;
+        }}
+        .signal-telemetry-container {{
+            background: #111927;
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            border-radius: 12px;
+            padding: 12px 16px;
+            margin-top: 12px;
         }}
 
         /* ---------- Section titles ---------- */

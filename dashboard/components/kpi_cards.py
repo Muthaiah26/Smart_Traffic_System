@@ -26,8 +26,6 @@ def _card_html(label, value, unit="", accent=None, sub=None):
 
 
 def render_kpi_cards():
-    st.markdown('<div class="section-title">Live ITS Traffic KPIs</div>', unsafe_allow_html=True)
-
     response = st.session_state.latest_response
     metrics = safe_get(response, "metrics", {}) or {}
     decision = safe_get(response, "decision", {}) or {}
@@ -116,6 +114,7 @@ def render_kpi_cards():
     ]
 
     kpi_html = f"""
+    <div class="section-title" style="margin-top:0;">Live ITS Traffic KPIs</div>
     <div class="kpi-row kpi-row-5">
         {"".join(row1)}
     </div>

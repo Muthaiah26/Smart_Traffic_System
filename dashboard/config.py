@@ -79,6 +79,8 @@ ALERT_COLORS = {
 VEHICLE_TYPE_COLORS = {
     "car": [0, 229, 255, 235],
     "passenger": [0, 229, 255, 235],
+    "taxi": [250, 204, 21, 235],
+    "van": [56, 189, 248, 235],
     "auto": [255, 195, 0, 235],           # Chennai Yellow Auto-rickshaw
     "emergency": [255, 30, 30, 255],      # Emergency Ambulance / Fire
     "bus": [245, 158, 11, 235],

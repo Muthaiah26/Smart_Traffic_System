@@ -18,15 +18,85 @@ from dashboard.utils.formatting import safe_get, clean, fmt_number
 from dashboard.utils import api_client
 
 
-def render_operator_panel():
+def render_operator_status():
+    """
+    Renders high-frequency live status telemetry for the selected junction controller:
+    Active Mode, Current Phase, Remaining Countdown, and AI Plan comparison.
+    Engineered with zero-flicker solid styling.
+    """
+    response = st.session_state.latest_response
+    traffic_lights = safe_get(response, "traffic_lights", []) or []
+    decision = safe_get(response, "decision", {}) or {}
+
+    if not traffic_lights:
+        return
+
+    tl_ids = [tl.get("id", "") for tl in traffic_lights]
+    cur_selected_tl = st.session_state.get("operator_selected_tl", tl_ids[0])
+    if cur_selected_tl not in tl_ids:
+        cur_selected_tl = tl_ids[0]
+
+    tl_dict = {tl.get("id"): tl for tl in traffic_lights}
+    active_tl = tl_dict.get(cur_selected_tl, traffic_lights[0])
+
+    curr_phase = active_tl.get("phase", 0)
+    next_phase = active_tl.get("next_phase", (curr_phase + 1) % 4)
+    rem_time = active_tl.get("remaining_duration", 0.0)
+    curr_mode = active_tl.get("mode", "AI ADAPTIVE")
+
+    ai_rec_time = clean(decision.get("Recommended_Signal_Time", 50))
+    try:
+        ai_rec_time = float(ai_rec_time)
+    except (TypeError, ValueError):
+        ai_rec_time = 50.0
+
     st.markdown(
-        '<div class="section-title">🚦 TMC Traffic Signal Operator Console & Interventions</div>',
+        f"""
+        <div class="operator-status-strip" style="margin-top:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                <div>
+                    <span style="font-size:10px; text-transform:uppercase; color:#8B98AC; font-weight:600; letter-spacing:0.5px;">Target Controller</span>
+                    <div style="font-size:15px; font-weight:700; color:#E8EDF5; font-family:'JetBrains Mono',monospace;">{cur_selected_tl}</div>
+                </div>
+                <div>
+                    <span style="font-size:10px; text-transform:uppercase; color:#8B98AC; font-weight:600; letter-spacing:0.5px;">Active Mode</span>
+                    <div style="font-size:13.5px; font-weight:700; color:{'#10B981' if curr_mode=='RL_AGENT' else ('#00E5FF' if curr_mode=='AI ADAPTIVE' else ('#F59E0B' if curr_mode=='MANUAL' else '#EF4444'))};">
+                        {'🧠 ' if curr_mode=='RL_AGENT' else ('⚡ ' if curr_mode=='AI ADAPTIVE' else ('🎮 ' if curr_mode=='MANUAL' else '🛑 '))}{curr_mode}
+                    </div>
+                </div>
+                <div>
+                    <span style="font-size:10px; text-transform:uppercase; color:#8B98AC; font-weight:600; letter-spacing:0.5px;">Phase Transition</span>
+                    <div style="font-size:13.5px; font-weight:700; color:#E8EDF5; font-family:'JetBrains Mono',monospace;">Phase {curr_phase} &rarr; Phase {next_phase}</div>
+                </div>
+                <div>
+                    <span style="font-size:10px; text-transform:uppercase; color:#8B98AC; font-weight:600; letter-spacing:0.5px;">Countdown</span>
+                    <div style="font-size:16px; font-weight:800; color:#00E5FF; font-family:'JetBrains Mono',monospace;">{rem_time:.1f}s</div>
+                </div>
+                <div>
+                    <span style="font-size:10px; text-transform:uppercase; color:#8B98AC; font-weight:600; letter-spacing:0.5px;">AI Plan vs Actual</span>
+                    <div style="font-size:13px; font-weight:600; color:#8B98AC;">
+                        Plan: <b style="color:#00E5FF;">{ai_rec_time:.0f}s</b> | Act: <b style="color:#E8EDF5;">{rem_time:.0f}s</b>
+                    </div>
+                </div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_operator_controls():
+    """
+    Renders persistent interactive controls (buttons, selects, audit trail).
+    Rendered outside rapid live polling so buttons never flash or lose click state.
+    """
+    st.markdown(
+        '<div class="section-title" style="margin-top:10px;">🚦 TMC Traffic Signal Operator Console & Interventions</div>',
         unsafe_allow_html=True,
     )
 
     response = st.session_state.latest_response
     traffic_lights = safe_get(response, "traffic_lights", []) or []
-    decision = safe_get(response, "decision", {}) or {}
     incidents = safe_get(response, "incidents", []) or []
     audit_log = safe_get(response, "audit_log", []) or []
 
@@ -34,8 +104,8 @@ def render_operator_panel():
 
     if not traffic_lights:
         st.markdown(
-            '<div class="glass-panel" style="color:#8B98AC; font-size:13px; text-align:center;">'
-            'TMC Operator Console is inactive. Start simulation to inspect live junction controllers and issue interventions.'
+            '<div style="background:#111927; border:1px solid rgba(255,255,255,0.09); border-radius:12px; padding:14px; color:#8B98AC; font-size:12.5px; text-align:center;">'
+            'TMC Operator Console is standby. Start simulation to inspect live junction controllers and issue interventions.'
             '</div>',
             unsafe_allow_html=True,
         )
@@ -46,64 +116,12 @@ def render_operator_panel():
     if cur_selected_tl not in tl_ids:
         cur_selected_tl = tl_ids[0]
 
-    # ── 1. CONTROLLER HEADER & STATUS STRIP ──────────────────────────
-    tl_dict = {tl.get("id"): tl for tl in traffic_lights}
-    active_tl = tl_dict.get(cur_selected_tl, traffic_lights[0])
-
-    curr_phase = active_tl.get("phase", 0)
-    next_phase = active_tl.get("next_phase", (curr_phase + 1) % 4)
-    rem_time = active_tl.get("remaining_duration", 0.0)
-    curr_state = active_tl.get("state", "")
-    curr_mode = active_tl.get("mode", "AI ADAPTIVE")
-    is_manual = active_tl.get("is_manual", False)
-    is_ai = active_tl.get("is_ai_override", False)
-
-    ai_rec_time = clean(decision.get("Recommended_Signal_Time", 50))
-    try:
-        ai_rec_time = float(ai_rec_time)
-    except (TypeError, ValueError):
-        ai_rec_time = 50.0
-
-    st.markdown(
-        f"""
-        <div class="glass-panel" style="margin-bottom:12px; padding:14px 18px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-                <div>
-                    <span style="font-size:11px; text-transform:uppercase; color:#8B98AC; font-weight:600; letter-spacing:0.5px;">Target Junction Controller</span>
-                    <div style="font-size:16px; font-weight:700; color:#E8EDF5; font-family:'JetBrains Mono',monospace;">{cur_selected_tl}</div>
-                </div>
-                <div>
-                    <span style="font-size:11px; text-transform:uppercase; color:#8B98AC; font-weight:600; letter-spacing:0.5px;">Active Mode</span>
-                    <div style="font-size:14px; font-weight:700; color:{'#00E5FF' if curr_mode=='AI ADAPTIVE' else ('#F59E0B' if curr_mode=='MANUAL' else '#EF4444')};">
-                        {'⚡ ' if curr_mode=='AI ADAPTIVE' else ('🎮 ' if curr_mode=='MANUAL' else '🛑 ')}{curr_mode}
-                    </div>
-                </div>
-                <div>
-                    <span style="font-size:11px; text-transform:uppercase; color:#8B98AC; font-weight:600; letter-spacing:0.5px;">Current / Next Phase</span>
-                    <div style="font-size:14px; font-weight:700; color:#E8EDF5; font-family:'JetBrains Mono',monospace;">Phase {curr_phase} &rarr; Phase {next_phase}</div>
-                </div>
-                <div>
-                    <span style="font-size:11px; text-transform:uppercase; color:#8B98AC; font-weight:600; letter-spacing:0.5px;">Phase Countdown</span>
-                    <div style="font-size:16px; font-weight:800; color:#00E5FF; font-family:'JetBrains Mono',monospace;">{rem_time:.1f}s</div>
-                </div>
-                <div>
-                    <span style="font-size:11px; text-transform:uppercase; color:#8B98AC; font-weight:600; letter-spacing:0.5px;">AI Plan vs Actual</span>
-                    <div style="font-size:13px; font-weight:600; color:#8B98AC;">
-                        Rec: <b style="color:#00E5FF;">{ai_rec_time:.0f}s</b> | Act: <b style="color:#E8EDF5;">{rem_time:.0f}s</b>
-                    </div>
-                </div>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    # ── 2. OPERATOR CONTROLS (MODE SWITCHING & PHASE INTERVENTIONS) ─
+    # ── OPERATOR CONTROLS (MODE SWITCHING & PHASE INTERVENTIONS) ─
     c_left, c_right = st.columns([1.8, 1.2], gap="medium")
 
     with c_left:
         st.caption("🎮 <b>SIGNAL MODE OVERRIDE</b> (Reversible • Safety interlocks enforced)", unsafe_allow_html=True)
-        m_col1, m_col2, m_col3, m_col4, m_col5 = st.columns(5)
+        m_col1, m_col2, m_col3, m_col4, m_col5, m_col6 = st.columns(6)
 
         with m_col1:
             if st.button("⚡ AI Adaptive", use_container_width=True, disabled=not sim_running):
@@ -112,24 +130,30 @@ def render_operator_panel():
                 st.toast(res.get("message", "Switched to AI ADAPTIVE mode."))
 
         with m_col2:
+            if st.button("🧠 RL Agent", use_container_width=True, disabled=not sim_running):
+                res = api_client.set_signal_mode(cur_selected_tl, "RL_AGENT")
+                st.session_state["signal_mode"] = "RL_AGENT"
+                st.toast(res.get("message", "Switched to RL_AGENT mode."))
+
+        with m_col3:
             if st.button("⏱ Fixed-Time", use_container_width=True, disabled=not sim_running):
                 res = api_client.set_signal_mode(cur_selected_tl, "FIXED-TIME")
                 st.session_state["signal_mode"] = "FIXED-TIME"
                 st.toast(res.get("message", "Switched to FIXED-TIME mode."))
 
-        with m_col3:
+        with m_col4:
             if st.button("🎮 Manual", use_container_width=True, disabled=not sim_running):
                 res = api_client.set_signal_mode(cur_selected_tl, "MANUAL")
                 st.session_state["signal_mode"] = "MANUAL"
                 st.toast(res.get("message", "Switched to MANUAL mode (120s auto-expiry active)."))
 
-        with m_col4:
+        with m_col5:
             if st.button("⚠️ Flashing", use_container_width=True, disabled=not sim_running):
                 res = api_client.set_signal_mode(cur_selected_tl, "FLASHING AMBER")
                 st.session_state["signal_mode"] = "FLASHING AMBER"
                 st.toast(res.get("message", "Caution: Flashing amber active."))
 
-        with m_col5:
+        with m_col6:
             if st.button("🛑 All-Red", use_container_width=True, disabled=not sim_running):
                 res = api_client.set_signal_mode(cur_selected_tl, "ALL-RED")
                 st.session_state["signal_mode"] = "ALL-RED"
@@ -208,7 +232,7 @@ def render_operator_panel():
         )
         st.session_state["operator_selected_tl"] = selected
 
-    # ── 3. OPERATOR AUDIT TRAIL ──────────────────────────────────────
+    # ── OPERATOR AUDIT TRAIL ──────────────────────────────────────
     with st.expander("📋 TMC Command Audit Trail & Interlock Event Log", expanded=False):
         if audit_log:
             log_entries = list(reversed(audit_log[-12:]))
@@ -227,3 +251,9 @@ def render_operator_panel():
                 )
         else:
             st.caption("No manual operator interventions logged in this session.")
+
+
+def render_operator_panel():
+    """Renders both status and controls together (for backward compatibility)."""
+    render_operator_status()
+    render_operator_controls()

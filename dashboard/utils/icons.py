@@ -16,6 +16,8 @@ _VISUAL_SCALE = 1.0
 # Lane widths in urban road networks are 3.0m - 3.5m; widths below keep all vehicles lane-centered.
 _SHAPES = {
     "car": ("triangle", 4.2 * _VISUAL_SCALE, 1.70 * _VISUAL_SCALE, 1.5),
+    "taxi": ("triangle", 4.2 * _VISUAL_SCALE, 1.70 * _VISUAL_SCALE, 1.5),
+    "van": ("rect", 4.8 * _VISUAL_SCALE, 1.85 * _VISUAL_SCALE, 1.9),
     "auto": ("rect", 2.8 * _VISUAL_SCALE, 1.35 * _VISUAL_SCALE, 1.7),
     "emergency": ("rect", 5.2 * _VISUAL_SCALE, 1.90 * _VISUAL_SCALE, 2.3),
     "bus": ("rect", 10.5 * _VISUAL_SCALE, 2.35 * _VISUAL_SCALE, 3.0),
@@ -26,21 +28,25 @@ _SHAPES = {
 
 
 def classify_vehicle_type(type_id: str) -> str:
-    """Maps a raw SUMO vType id to one of our shape keys."""
+    """Maps a raw SUMO vType id to one of our shape / 3D model keys."""
     if not type_id:
-        return "default"
+        return "car"
     key = str(type_id).lower()
-    if "amb" in key or "emergency" in key or "fire" in key:
+    if "amb" in key or "emergency" in key or "fire" in key or "police" in key:
         return "emergency"
-    if "auto" in key or "rickshaw" in key:
+    if "auto" in key or "rickshaw" in key or "tuk" in key:
         return "auto"
-    if "bus" in key:
+    if "bus" in key or "coach" in key or "mtc" in key:
         return "bus"
-    if "truck" in key or "heavy" in key or "hgv" in key:
+    if "truck" in key or "heavy" in key or "hgv" in key or "lorry" in key or "trailer" in key:
         return "truck"
-    if "moto" in key or ("bike" in key and "cycle" not in key):
+    if "van" in key or "minivan" in key or "suv" in key or "mpv" in key or "delivery" in key:
+        return "van"
+    if "taxi" in key or "cab" in key:
+        return "taxi"
+    if "moto" in key or "scooter" in key or "2wheeler" in key or "bike" in key or "cycle" in key:
         return "motorcycle"
-    if "car" in key or "passenger" in key or "veh" in key:
+    if "car" in key or "passenger" in key or "veh" in key or "sedan" in key:
         return "car"
     return "default"
 

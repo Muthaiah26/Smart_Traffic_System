@@ -868,7 +868,13 @@ class TraciController:
                         ov["stage"] = "ALL_RED"
                         ov["stage_end"] = sim_time + self.ALL_RED_CLEARANCE
                     elif stage == "ALL_RED" and sim_time >= stage_end:
-                        # Safe clearance completed. Now activate target green phase
+                        # Safe clearance completed. Restore default multi-phase program before engaging target green phase
+                        try:
+                            logics = traci.trafficlight.getAllProgramLogics(tl_id)
+                            base_prog = next((lg.programID for lg in logics if getattr(lg, "programID", "") != "online"), "0")
+                            traci.trafficlight.setProgram(tl_id, base_prog)
+                        except Exception:
+                            traci.trafficlight.setProgram(tl_id, "0")
                         traci.trafficlight.setPhase(tl_id, target_p)
                         traci.trafficlight.setPhaseDuration(tl_id, hold_d)
                         ov["mode"] = "HOLD"
@@ -888,8 +894,8 @@ class TraciController:
                 self._audit_log.append({"time": sim_time, "event": log_msg, "severity": "WARNING"})
 
     def set_signal_mode(self, tl_id, mode):
-        """Sets control mode for a junction controller (AI ADAPTIVE, FIXED-TIME, MANUAL, FLASHING AMBER, ALL-RED)."""
-        valid_modes = ["AI ADAPTIVE", "FIXED-TIME", "MANUAL", "FLASHING AMBER", "ALL-RED"]
+        """Sets control mode for a junction controller (AI ADAPTIVE, FIXED-TIME, MANUAL, FLASHING AMBER, ALL-RED, RL_AGENT)."""
+        valid_modes = ["AI ADAPTIVE", "FIXED-TIME", "MANUAL", "FLASHING AMBER", "ALL-RED", "RL_AGENT"]
         mode_upper = mode.upper().strip()
         if mode_upper not in valid_modes:
             return {"success": False, "message": f"Invalid mode '{mode}'. Choose from {valid_modes}"}
@@ -906,7 +912,7 @@ class TraciController:
                 curr_state = traci.trafficlight.getRedYellowGreenState(tl_id)
                 traci.trafficlight.setRedYellowGreenState(tl_id, "r" * len(curr_state))
                 traci.trafficlight.setPhaseDuration(tl_id, 3600.0)
-            elif mode_upper == "AI ADAPTIVE":
+            elif mode_upper in ("AI ADAPTIVE", "RL_AGENT"):
                 self._manual_overrides.pop(tl_id, None)
                 traci.trafficlight.setProgram(tl_id, "0")
             elif mode_upper == "FIXED-TIME":
@@ -919,11 +925,56 @@ class TraciController:
                     "expiry_time": sim_time + self.OVERRIDE_AUTO_EXPIRY,
                 }
 
-            log_msg = f"[SIGNAL MODE CHANGE] Controller {tl_id} switched to {mode_upper} by operator."
+            log_msg = f"[SIGNAL MODE CHANGE] Controller {tl_id} switched to {mode_upper}."
             self._audit_log.append({"time": sim_time, "event": log_msg, "severity": "INFO"})
             return {"success": True, "message": log_msg, "mode": mode_upper}
         except Exception as exc:
             return {"success": False, "message": f"Mode switch failed: {exc}"}
+
+    def apply_rl_phase(self, tl_id, target_phase):
+        """
+        Applies RL agent phase selection via strict safety interlocks:
+        - If target_phase == current_phase: extends green (up to MAX_GREEN).
+        - If target_phase != current_phase: executes 4s Amber -> 2s All-Red -> Target Green.
+        """
+        sim_time = traci.simulation.getTime()
+        try:
+            target_phase = int(target_phase)
+            curr_phase = traci.trafficlight.getPhase(tl_id)
+
+            if curr_phase == target_phase:
+                next_switch = traci.trafficlight.getNextSwitch(tl_id)
+                rem = max(0.0, next_switch - sim_time)
+                clamped = max(self.MIN_GREEN, min(self.MAX_GREEN, rem + 5.0))
+                traci.trafficlight.setPhaseDuration(tl_id, clamped)
+                self._ai_override_tls[tl_id] = clamped
+                return {"success": True, "message": f"RL extended Phase {curr_phase} to {clamped:.1f}s"}
+
+            # Transitioning to new phase: check if currently clearing
+            ov = self._manual_overrides.get(tl_id)
+            if ov and ov.get("mode") == "TRANSITION":
+                return {"success": False, "message": "Clearance interval active; RL change deferred."}
+
+            # Enforce clearance: 4s Amber -> 2s All-Red -> Target Green
+            curr_state = traci.trafficlight.getRedYellowGreenState(tl_id)
+            amber_state = "".join(['y' if ch in ('G', 'g') else ('r' if ch in ('y', 'Y', 'r', 'R') else ch) for ch in curr_state])
+            traci.trafficlight.setRedYellowGreenState(tl_id, amber_state)
+            traci.trafficlight.setPhaseDuration(tl_id, self.AMBER_CLEARANCE)
+
+            self._manual_overrides[tl_id] = {
+                "mode": "TRANSITION",
+                "target_phase": target_phase,
+                "stage": "AMBER",
+                "stage_end": sim_time + self.AMBER_CLEARANCE,
+                "hold_duration": 45.0,
+                "expiry_time": sim_time + self.OVERRIDE_AUTO_EXPIRY
+            }
+
+            log_msg = f"[RL AGENT] Controller {tl_id}: Transitioning to Phase {target_phase} via {self.AMBER_CLEARANCE}s safety clearance."
+            self._audit_log.append({"time": sim_time, "event": log_msg, "severity": "INFO"})
+            return {"success": True, "message": log_msg}
+        except Exception as exc:
+            return {"success": False, "message": f"RL apply phase failed: {exc}"}
 
     def force_phase(self, tl_id, target_phase):
         """Forces a specific phase with mandatory safety clearance interlocks: 4s Amber -> 2s All-Red -> Target Green."""

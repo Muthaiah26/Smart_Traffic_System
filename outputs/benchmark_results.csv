@@ -1,0 +1,21 @@
+scenario,controller,avg_waiting_time_s,std_waiting_time_s,avg_queue_veh,avg_speed_kmh,throughput_veh,stops_count,pct_improvement_vs_fixed
+night,Fixed-Time,1282.35,0.0,32.25,6.94,46.0,576.0,0.0
+night,SUMO Actuated,1098.81,0.0,28.15,7.63,52.0,547.0,14.3
+night,Current AI,1389.81,0.0,33.5,7.26,48.0,556.0,-8.4
+night,RL Agent,1451.66,0.0,32.15,6.65,47.0,565.0,-13.2
+normal,Fixed-Time,1279.54,0.0,32.25,7.15,45.0,546.0,0.0
+normal,SUMO Actuated,1097.86,0.0,28.1,7.44,50.0,551.0,14.2
+normal,Current AI,1389.12,0.0,33.6,7.02,43.0,555.0,-8.6
+normal,RL Agent,1449.0,0.0,32.25,6.68,46.0,565.0,-13.2
+peak,Fixed-Time,1281.39,0.0,32.3,6.77,48.0,580.0,0.0
+peak,SUMO Actuated,1096.75,0.0,28.35,7.2,51.0,566.0,14.4
+peak,Current AI,1147.5,0.0,29.25,7.17,49.0,565.0,10.4
+peak,RL Agent,1451.28,0.0,32.15,6.17,41.0,583.0,-13.3
+rain,Fixed-Time,1274.24,0.0,31.75,7.11,50.0,554.0,0.0
+rain,SUMO Actuated,1092.97,0.0,27.95,7.6,53.0,542.0,14.2
+rain,Current AI,1393.74,0.0,33.7,7.07,47.0,554.0,-9.4
+rain,RL Agent,1451.89,0.0,32.25,6.36,44.0,574.0,-13.9
+incident,Fixed-Time,1281.32,0.0,32.3,6.77,48.0,580.0,0.0
+incident,SUMO Actuated,1096.82,0.0,28.3,7.23,49.0,566.0,14.4
+incident,Current AI,1147.5,0.0,29.2,7.15,48.0,567.0,10.4
+incident,RL Agent,1451.31,0.0,32.15,6.14,41.0,586.0,-13.3

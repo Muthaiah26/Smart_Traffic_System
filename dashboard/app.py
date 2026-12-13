@@ -20,9 +20,13 @@ from dashboard.components.header import render_header
 from dashboard.components.sidebar import render_sidebar
 from dashboard.components.kpi_cards import render_kpi_cards
 from dashboard.components.map_view import render_map
-from dashboard.components.operator_panel import render_operator_panel
+from dashboard.components.operator_panel import (
+    render_operator_status,
+    render_operator_controls,
+)
 from dashboard.components.ai_panel import render_ai_panel
 from dashboard.components.charts import render_charts
+from dashboard.components.benchmark_view import render_benchmark_view
 
 st.set_page_config(
     page_title="AI Smart Traffic Management System",
@@ -34,11 +38,16 @@ st.set_page_config(
 init_session_state()
 inject_global_css()
 
-# Sidebar and header are OUTSIDE the fragment, so they render once per
-# genuine user interaction (clicking Start/Stop/etc) and are never
-# rebuilt by the live polling loop.
+# Sidebar renders outside the polling fragment so control buttons stay responsive.
 render_sidebar()
-render_header()
+
+
+@st.fragment(run_every="1000ms" if st.session_state.sim_status == STATUS_RUNNING else None)
+def header_section():
+    render_header()
+
+
+header_section()
 
 
 @st.fragment(run_every=f"{POLL_INTERVAL_MS}ms" if st.session_state.sim_status == STATUS_RUNNING else None)
@@ -55,6 +64,7 @@ def live_section():
                 pass
             st.session_state.sim_status = "STOPPED"
             st.toast(f"Simulation reached step limit ({MAX_SIMULATION_STEPS}) and stopped.")
+            st.rerun()
         else:
             try:
                 speed = float(st.session_state.get("sim_speed", 1.0))
@@ -73,23 +83,38 @@ def live_section():
                     st.session_state.error_message = None
                 else:
                     st.session_state.error_message = response.get("message", "Simulation step failed.")
+                    st.session_state.sim_status = "STOPPED"
+                    st.rerun()
             except Exception as exc:
                 st.session_state.error_message = f"Simulation error: {exc}"
                 st.session_state.sim_status = "STOPPED"
+                st.rerun()
+
+    if st.session_state.get("error_message"):
+        st.error(st.session_state.error_message)
 
     main_col, right_col = st.columns([3, 1], gap="medium")
 
     with main_col:
         render_kpi_cards()
-        st.write("")
         render_map()
-        st.write("")
-        render_operator_panel()
-        st.write("")
-        render_charts()
+        render_operator_status()
 
     with right_col:
         render_ai_panel()
 
 
-live_section()
+tab_live, tab_benchmark = st.tabs(["🚦 Live Control Center", "📊 Autonomous Benchmarks & Evaluation"])
+
+with tab_live:
+    live_section()
+    render_operator_controls()
+
+    @st.fragment(run_every="2000ms" if st.session_state.sim_status == STATUS_RUNNING else None)
+    def charts_section():
+        render_charts()
+
+    charts_section()
+
+with tab_benchmark:
+    render_benchmark_view()

@@ -165,6 +165,30 @@ def render_sidebar():
             if res:
                 st.toast("⚠️ Lane Choke Incident Injected! AI Diversion advisory active.")
 
+    st.sidebar.markdown(
+        '<div class="section-title">3D Map View Controls</div>', unsafe_allow_html=True
+    )
+    with st.sidebar.expander("🎮 Camera & 3D Layer Settings", expanded=False):
+        current_bearing = st.session_state.get("map_bearing", 20)
+        st.slider(
+            "Camera Bearing",
+            min_value=0,
+            max_value=360,
+            value=current_bearing,
+            step=15,
+            key="map_bearing",
+        )
+        st.selectbox(
+            "Vehicle Scale",
+            options=["Lane-Fit (1.0x)", "Compact (0.8x)", "Micro (0.6x)", "Enlarged (1.2x)"],
+            index=0,
+            key="sel_map_scale",
+        )
+        st.checkbox("Congestion Tint", value=True, key="chk_congest")
+        if st.button("📍 Center Junction View", use_container_width=True):
+            st.session_state.pop("_map_view_state", None)
+            st.rerun()
+
     st.sidebar.markdown("---")
     _render_legend()
 

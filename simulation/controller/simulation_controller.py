@@ -11,6 +11,7 @@ import pandas as pd
 import traci
 
 from .traci_controller import TraciController
+from .rl_controller import RLSignalController
 from ..metrics.metrics import MetricsEngine
 
 # Global in-memory cache for decision CSV to avoid repeated disk reads
@@ -28,6 +29,15 @@ class SimulationController:
         self._last_step_wall_time = None
         self._sim_accumulator = 0.0
         self.step_length = 0.25
+        self.rl_controller = RLSignalController()
+        self._last_rl_decision_time = -999.0
+        self._latest_rl_info = {
+            "action": 0,
+            "confidence": 0.0,
+            "value_estimate": 0.0,
+            "mode": "RL_AGENT",
+            "fallback_active": True,
+        }
 
     def load_decision_file(self, decision_csv):
         norm_path = os.path.abspath(decision_csv)
@@ -93,6 +103,63 @@ class SimulationController:
             except Exception:
                 continue
 
+    def apply_rl_decision(self, rain_factor=0.0):
+        """
+        Coordinates RL agent signal actuation.
+        Executes only at 5s decision intervals or phase entries.
+        Seamlessly falls back to AI ADAPTIVE if model unavailable or throws.
+        """
+        sim_time = traci.simulation.getTime()
+        traffic_lights = self.traci.get_traffic_light_ids()
+        if not traffic_lights:
+            return
+
+        is_decision_point = (sim_time - self._last_rl_decision_time >= 5.0)
+
+        for tl_id in traffic_lights:
+            try:
+                mode = self.traci.get_signal_mode(tl_id)
+                if mode != "RL_AGENT":
+                    continue
+
+                curr_phase = traci.trafficlight.getPhase(tl_id)
+                prev_phase = self._last_tl_phase.get(tl_id, None)
+                phase_transition = (curr_phase != prev_phase)
+
+                if is_decision_point or phase_transition:
+                    if is_decision_point:
+                        self._last_rl_decision_time = sim_time
+                    if phase_transition:
+                        self._last_tl_phase[tl_id] = curr_phase
+
+                    ov = self.traci._manual_overrides.get(tl_id)
+                    is_clearing = bool(ov and ov.get("mode") == "TRANSITION")
+
+                    next_switch = traci.trafficlight.getNextSwitch(tl_id)
+                    rem = max(0.0, next_switch - sim_time)
+
+                    target_phase, conf, val, fallback = self.rl_controller.decide(
+                        tl_id, traci, time_in_phase=rem, rain_factor=rain_factor,
+                        emergency_present=False, is_clearing=is_clearing
+                    )
+
+                    self._latest_rl_info = {
+                        "action": target_phase if target_phase is not None else curr_phase,
+                        "confidence": conf,
+                        "value_estimate": val,
+                        "mode": "RL_AGENT",
+                        "fallback_active": fallback,
+                    }
+
+                    if fallback or target_phase is None:
+                        # Fallback to AI ADAPTIVE
+                        self.apply_ai_decision()
+                    else:
+                        self.traci.apply_rl_phase(tl_id, target_phase)
+            except Exception as exc:
+                print(f"[SimulationController] RL decision error for {tl_id}: {exc}. Using AI ADAPTIVE fallback.")
+                self.apply_ai_decision()
+
     def get_current_decision(self, step=0, scenario_time=None):
         """
         Time-of-day aligned decision retrieval with safe wrap-around.
@@ -157,12 +224,15 @@ class SimulationController:
         for s_idx in range(max(1, steps_to_run)):
             if s_idx == steps_to_run - 1:
                 self.apply_ai_decision(scenario_time)
+                self.apply_rl_decision(rain_factor=rain_factor)
             self.traci.step(scenario_hour=scenario_hour, rain_factor=rain_factor)
             self.current_step += 1
 
         simulation_state = self.traci.get_simulation_state()
         dec = self.get_current_decision(self.current_step, scenario_time)
-        simulation_state["decision"] = dec.to_dict() if dec is not None else {}
+        dec_dict = dec.to_dict() if dec is not None else {}
+        dec_dict["rl"] = dict(self._latest_rl_info)
+        simulation_state["decision"] = dec_dict
         simulation_state["metrics"] = self.metrics_engine.calculate_metrics(simulation_state)
 
         return simulation_state

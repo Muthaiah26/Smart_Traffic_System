@@ -45,6 +45,16 @@ def render_ai_panel():
     emerg_str = emergency if emergency else "None"
     route_str = route if route else "N/A"
 
+    rl_info = decision.get("rl", {}) if isinstance(decision, dict) else {}
+    rl_action = rl_info.get("action", None)
+    rl_conf = rl_info.get("confidence", 0.0)
+    rl_fallback = rl_info.get("fallback_active", True)
+
+    if rl_fallback:
+        rl_status_badge = '<span style="color:#F59E0B;font-size:11px;font-weight:700;">Standby / AI Fallback</span>'
+    else:
+        rl_status_badge = f'<span style="color:#10B981;font-size:12px;font-weight:700;">Phase {rl_action} ({rl_conf*100:.0f}%)</span>'
+
     exp_html = (
         f'<div class="ai-explanation" style="margin-top:12px;">💡 {explanation}</div>'
         if explanation
@@ -53,7 +63,11 @@ def render_ai_panel():
 
     panel_html = f"""
     <div class="ai-panel-container">
-        <div class="section-title" style="margin-top:0;margin-bottom:12px;">AI Recommendation</div>
+        <div class="section-title" style="margin-top:0;margin-bottom:12px;">AI & RL Recommendation</div>
+        <div class="ai-row">
+            <span class="ai-row-label">RL Agent Target</span>
+            <span class="ai-row-value">{rl_status_badge}</span>
+        </div>
         <div class="ai-row">
             <span class="ai-row-label">Priority Level</span>
             {badge_html(priority, "alert")}

@@ -15,7 +15,10 @@ High-performance PyDeck 3D visualization for Intelligent Transportation Systems 
 - Memory-optimized columnar payload for buttery-smooth 60 FPS under 1000+ vehicles.
 """
 
+import base64
 import math
+from pathlib import Path
+
 import pydeck as pdk
 import streamlit as st
 
@@ -42,11 +45,14 @@ _DEFAULT_PITCH = 52
 # (Leading slash required for Deck.gl iframe origin resolution)
 MODEL_URLS = {
     "car": "/app/static/models/car.glb",
+    "taxi": "/app/static/models/taxi.glb",
+    "van": "/app/static/models/van.glb",
     "auto": "/app/static/models/auto.glb",
     "bus": "/app/static/models/bus.glb",
     "truck": "/app/static/models/truck.glb",
     "motorcycle": "/app/static/models/motorcycle.glb",
     "emergency": "/app/static/models/ambulance.glb",
+    "default": "/app/static/models/car.glb",
 }
 
 # Real-world metric scaling factors calibrated strictly to standard lane width (3.0m - 3.5m).
@@ -54,17 +60,84 @@ MODEL_URLS = {
 # Car: width ~1.65m, Auto: width ~1.30m, Bus: width ~2.32m, Truck: width ~2.32m, Motorcycle: width ~0.72m, Emergency: width ~1.88m
 MODEL_SCALES = {
     "car": 1.10,
+    "taxi": 1.10,
+    "van": 1.20,
     "auto": 0.88,
     "bus": 1.55,
     "truck": 1.55,
     "motorcycle": 0.85,
     "emergency": 1.25,
+    "default": 1.10,
 }
+
+# Embed the .glb files directly in the layer spec (base64 data-URI). This removes every
+# dependency on Streamlit static serving (enableStaticServing, baseUrlPath, CORS, wrong
+# folder) which is the usual reason ScenegraphLayer silently renders nothing.
+EMBED_MODELS = True
+_MAX_EMBED_BYTES = 400_000
+_MODEL_SRC_CACHE = {}
+
+
+def _model_search_dirs():
+    here = Path(__file__).resolve()
+    dirs = [p / "static" / "models" for p in [here.parent, *here.parents]]
+    dirs += [Path.cwd() / "static" / "models", Path("/app/static/models")]
+    seen, out = set(), []
+    for d in dirs:
+        if d not in seen:
+            seen.add(d)
+            out.append(d)
+    return out
+
+
+def _get_model_source(vtype: str):
+    """
+    Returns a loadable `scenegraph` value for a vehicle type, or None when the .glb is
+    missing / not a real GLB (HTML 404 page, git-lfs pointer, empty file). None makes the
+    caller draw that vehicle type with the extruded-polygon fallback instead of nothing.
+    """
+    key = vtype if vtype in MODEL_URLS else "default"
+    if key in _MODEL_SRC_CACHE:
+        return _MODEL_SRC_CACHE[key]
+
+    filename = MODEL_URLS[key].rsplit("/", 1)[-1]
+    for d in _model_search_dirs():
+        f = d / filename
+        try:
+            if not f.is_file():
+                continue
+            raw = f.read_bytes()
+        except OSError:
+            continue
+        if raw[:4] != b"glTF":  # not a binary glTF container
+            continue
+        if EMBED_MODELS and len(raw) <= _MAX_EMBED_BYTES:
+            src = "data:model/gltf-binary;base64," + base64.b64encode(raw).decode("ascii")
+        else:
+            src = MODEL_URLS[key]
+        _MODEL_SRC_CACHE[key] = src  # only successes are cached, so adding files later works
+        return src
+    return None
 
 
 def render_map():
+    bearing = st.session_state.get("map_bearing", 20)
+    mode_label = st.session_state.get("render_quality", "3D Models")
+    scale_opt = st.session_state.get("sel_map_scale", "Lane-Fit (1.0x)")
+    scale_mult = {
+        "Lane-Fit (1.0x)": 1.0,
+        "Compact (0.8x)": 0.8,
+        "Micro (0.6x)": 0.6,
+        "Enlarged (1.2x)": 1.2,
+    }.get(scale_opt, 1.0)
+    show_congest = st.session_state.get("chk_congest", True)
+
     st.markdown(
-        '<div class="section-title">Live 3D Digital Twin & Traffic Infrastructure</div>',
+        f'<div class="section-title" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">'
+        f'<span>Live 3D Digital Twin & Traffic Infrastructure</span>'
+        f'<span style="font-size:11px; color:#8B98AC; font-weight:500; font-family:\'JetBrains Mono\',monospace;">'
+        f'Bearing {bearing}° • Pitch {_DEFAULT_PITCH}° • Mode: {mode_label}</span>'
+        f'</div>',
         unsafe_allow_html=True,
     )
 
@@ -86,44 +159,6 @@ def render_map():
     effective_vehicles = vehicles if vehicles else st.session_state.get("_last_valid_vehicles", [])
     effective_tls = traffic_lights if traffic_lights else st.session_state.get("_last_valid_tls", [])
 
-    # Map Toolbar: Control Room Camera, Lane Scaling & Layer Toggles
-    col_c1, col_c2, col_c3, col_c4, col_c5 = st.columns([1.8, 1, 1, 1.2, 1])
-    with col_c1:
-        current_bearing = st.session_state.get("_map_bearing", 20)
-        mode_label = st.session_state.get("render_quality", "3D Models")
-        st.caption(f"🎮 3D Digital Twin • Mode: <b>{mode_label}</b> • Pitch {_DEFAULT_PITCH}° • Bearing {current_bearing}°", unsafe_allow_html=True)
-    with col_c2:
-        bearing = st.slider(
-            "Camera Bearing",
-            min_value=0,
-            max_value=360,
-            value=current_bearing,
-            step=15,
-            key="bearing_slider",
-            label_visibility="collapsed",
-        )
-        st.session_state["_map_bearing"] = bearing
-    with col_c3:
-        if st.button("📍 Center Junction", use_container_width=True):
-            st.session_state.pop("_map_view_state", None)
-            st.rerun()
-    with col_c4:
-        scale_opt = st.selectbox(
-            "Vehicle Scale",
-            options=["Lane-Fit (1.0x)", "Compact (0.8x)", "Micro (0.6x)", "Enlarged (1.2x)"],
-            index=0,
-            key="sel_map_scale",
-            label_visibility="collapsed",
-        )
-        scale_mult = {
-            "Lane-Fit (1.0x)": 1.0,
-            "Compact (0.8x)": 0.8,
-            "Micro (0.6x)": 0.6,
-            "Enlarged (1.2x)": 1.2,
-        }.get(scale_opt, 1.0)
-    with col_c5:
-        show_congest = st.checkbox("Congestion Tint", value=True, key="chk_congest")
-
     deck, diag = _build_deck(
         effective_vehicles,
         effective_tls,
@@ -132,7 +167,7 @@ def render_map():
         show_congest=show_congest,
         scale_mult=scale_mult,
     )
-    st.pydeck_chart(deck, use_container_width=True, height=560)
+    st.pydeck_chart(deck, use_container_width=True, height=560, key="live_3d_traffic_map")
 
     _render_diagnostics(effective_vehicles, diag, response)
     _render_signal_summary(effective_tls)
@@ -163,7 +198,7 @@ def _build_deck(vehicles, traffic_lights, incidents=None, bearing=20, show_conge
     6. Floating Digital HUD with Countdown, Mode, and Queue count (TextLayer)
     7. Incident Hazard Markers (ScatterplotLayer)
     """
-    diag = {"total": len(vehicles), "valid": 0, "invalid_sample": None}
+    diag = {"total": len(vehicles), "valid": 0, "invalid_sample": None, "missing_models": []}
     layers = []
 
     cur_junc = st.session_state.get("junction", "gemini").lower()
@@ -178,11 +213,14 @@ def _build_deck(vehicles, traffic_lights, incidents=None, bearing=20, show_conge
     # Grouped vehicle buckets for ScenegraphLayer or PolygonLayer
     v_by_type = {
         "car": [],
+        "taxi": [],
+        "van": [],
         "auto": [],
         "bus": [],
         "truck": [],
         "motorcycle": [],
         "emergency": [],
+        "default": [],
     }
     polygon_fallback_points = []
 
@@ -216,7 +254,8 @@ def _build_deck(vehicles, traffic_lights, incidents=None, bearing=20, show_conge
         yaw = (540.0 - heading) % 360.0
         v_by_type.setdefault(vtype, []).append({
             "position": [round(lon, 6), round(lat, 6), 0.0],
-            "orientation": [0.0, round(yaw, 1), 0.0],
+            "orientation": [0.0, round(yaw, 1), 90.0],
+            "color": _vehicle_color(vtype),
             "id": vid,
             "speed_kmh": speed_kmh,
             "road": road_id,
@@ -227,6 +266,7 @@ def _build_deck(vehicles, traffic_lights, incidents=None, bearing=20, show_conge
         elevation = get_vehicle_elevation(vtype)
         polygon_fallback_points.append({
             "position": [lon, lat],
+            "vtype": vtype,
             "polygon": build_vehicle_polygon(lat, lon, heading, vtype, scale_mult=scale_mult),
             "color": _vehicle_color(vtype),
             "elevation": elevation,
@@ -239,32 +279,42 @@ def _build_deck(vehicles, traffic_lights, incidents=None, bearing=20, show_conge
     diag["valid"] = valid_count
 
     # ── 1. VEHICLE RENDERING ─────────────────────────────────────────
+    # Per-type fallback: if a model can't be found, only that type drops to polygons.
+    poly_types = set()
     if use_3d_models:
-        try:
-            for vt, points in v_by_type.items():
-                if points and vt in MODEL_URLS:
-                    v_scale = round(MODEL_SCALES.get(vt, 1.0) * scale_mult, 3)
-                    layers.append(pdk.Layer(
-                        "ScenegraphLayer",
-                        id=f"scenegraph-{vt}",
-                        data=points,
-                        scenegraph=MODEL_URLS[vt],
-                        get_position="position",
-                        get_orientation="orientation",
-                        size_scale=v_scale,
-                        _lighting=repr("pbr"),
-                        pickable=True,
-                        auto_highlight=True,
-                    ))
-        except Exception:
-            # Graceful automatic fallback to PolygonLayer if WebGL fails
-            use_3d_models = False
+        for vt, points in v_by_type.items():
+            if not points:
+                continue
+            src = _get_model_source(vt)
+            if src is None:
+                poly_types.add(vt)
+                diag["missing_models"].append(vt)
+                continue
+            v_scale = round(MODEL_SCALES.get(vt, MODEL_SCALES["default"]) * scale_mult, 3)
+            layers.append(pdk.Layer(
+                "ScenegraphLayer",
+                id=f"scenegraph-{vt}",
+                data=points,
+                scenegraph=pdk.types.String(src),
+                get_position="position",
+                get_orientation="orientation",
+                get_color="color",
+                size_scale=v_scale,
+                size_min_pixels=4,  # never shrink to an invisible speck when zoomed out
+                _lighting=pdk.types.String("flat"),
+                pickable=True,
+                auto_highlight=True,
+            ))
 
-    if not use_3d_models and polygon_fallback_points:
+    fallback_points = [
+        p for p in polygon_fallback_points
+        if (not use_3d_models) or p["vtype"] in poly_types
+    ]
+    if fallback_points:
         layers.append(pdk.Layer(
             "PolygonLayer",
             id="vehicles-polygon",
-            data=polygon_fallback_points,
+            data=fallback_points,
             get_polygon="polygon",
             get_fill_color="color",
             get_elevation="elevation",
@@ -372,7 +422,10 @@ def _build_deck(vehicles, traffic_lights, incidents=None, bearing=20, show_conge
             if cluster_key not in seen_countdown_clusters:
                 seen_countdown_clusters.add(cluster_key)
 
-                if is_manual or tl_mode == "MANUAL":
+                if tl_mode == "RL_AGENT":
+                    tag = "RL"
+                    tag_col = [16, 185, 129, 255]  # Emerald green for RL Agent
+                elif is_manual or tl_mode == "MANUAL":
                     tag = "MANUAL"
                     tag_col = [245, 158, 11, 255]
                 elif is_ai or tl_mode == "AI ADAPTIVE":
@@ -557,6 +610,13 @@ def _build_deck(vehicles, traffic_lights, incidents=None, bearing=20, show_conge
 
 
 def _render_diagnostics(vehicles, diag, response=None):
+    missing = diag.get("missing_models") or []
+    if missing:
+        with st.expander(f"⚠️ 3D model files not found for: {', '.join(missing)} (showing polygon fallback)"):
+            st.write("Put valid binary .glb files in `static/models/` next to your main Streamlit script:")
+            st.code("\n".join(MODEL_URLS[m if m in MODEL_URLS else 'default'].rsplit('/', 1)[-1] for m in missing))
+            st.write("Searched:")
+            st.code("\n".join(str(d) for d in _model_search_dirs()))
     reported_count = safe_get(response, "metrics", {}).get("vehicle_count", 0) if response else 0
     if diag["total"] == 0 and reported_count and reported_count > 0:
         with st.expander(f"⚠️ Map diagnostics: backend reports {reported_count} vehicles, but 0 arrived in vehicles array"):
@@ -567,16 +627,11 @@ def _render_signal_summary(traffic_lights):
     """
     Renders clear, accessible traffic signal states and phase telemetry.
     Surfaces controller IDs, active phases, individual lamp colors with tooltips,
-    countdown timers, and AI / MANUAL actuation indicators.
+    countdown timers, and AI / MANUAL actuation indicators in a single solid container.
     """
-    st.markdown(
-        '<div class="section-title" style="margin-top:14px;">Traffic Signal Telemetry & Phase State</div>',
-        unsafe_allow_html=True,
-    )
-
     if not traffic_lights:
         st.markdown(
-            '<div style="font-size:12.5px;color:#8B98AC;padding:12px 16px;background:rgba(17,25,39,0.5);border:1px dashed rgba(255,255,255,0.1);border-radius:8px;">'
+            '<div style="font-size:12.5px;color:#8B98AC;padding:12px 16px;background:#111927;border:1px dashed rgba(255,255,255,0.1);border-radius:8px;margin-top:10px;">'
             '🚦 Simulation stopped or waiting for signal controller data. Start simulation to observe live signal phases.'
             '</div>',
             unsafe_allow_html=True,
@@ -593,7 +648,6 @@ def _render_signal_summary(traffic_lights):
         '<span style="margin-left:auto;font-family:\'JetBrains Mono\',monospace;font-size:11.5px;color:#00E5FF;">⚡ AI ADAPTIVE &nbsp;|&nbsp; 🎮 MANUAL OVERRIDE</span>'
         '</div>'
     )
-    st.markdown(legend_html, unsafe_allow_html=True)
 
     chips = []
     for tl in traffic_lights:
@@ -626,7 +680,12 @@ def _render_signal_summary(traffic_lights):
             for idx, ch in enumerate(state)
         )
 
-        if is_manual or tl_mode == "MANUAL":
+        if tl_mode == "RL_AGENT":
+            mode_badge = (
+                f'<span style="background:rgba(16,185,129,0.18); color:#10B981; padding:3px 8px; border-radius:4px; font-size:10px; font-weight:700; border:1px solid rgba(16,185,129,0.35);">'
+                f'🧠 RL AGENT</span>'
+            )
+        elif is_manual or tl_mode == "MANUAL":
             mode_badge = (
                 f'<span style="background:rgba(245,158,11,0.18); color:#F59E0B; padding:3px 8px; border-radius:4px; font-size:10px; font-weight:700; border:1px solid rgba(245,158,11,0.35);">'
                 f'🎮 MANUAL</span>'
@@ -643,7 +702,7 @@ def _render_signal_summary(traffic_lights):
             )
 
         chips.append(
-            f'<div class="meta-chip" style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 14px;background:rgba(17,25,39,0.78);border:1px solid rgba(255,255,255,0.09);border-radius:8px;min-width:270px;">'
+            f'<div class="meta-chip" style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 14px;background:#111927;border:1px solid rgba(255,255,255,0.09);border-radius:8px;min-width:270px;">'
             f'<div style="display:flex;align-items:center;gap:7px;">'
             f'<span style="font-size:15px;">🚦</span>'
             f'<div>'
@@ -659,7 +718,11 @@ def _render_signal_summary(traffic_lights):
             f'</div>'
         )
 
-    st.markdown(
-        f'<div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:6px;">{"".join(chips)}</div>',
-        unsafe_allow_html=True,
-    )
+    summary_html = f"""
+    <div class="signal-telemetry-container">
+        <div class="section-title" style="margin-top:0;margin-bottom:8px;">Traffic Signal Telemetry & Phase State</div>
+        {legend_html}
+        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:6px;">{"".join(chips)}</div>
+    </div>
+    """
+    st.markdown(summary_html, unsafe_allow_html=True)

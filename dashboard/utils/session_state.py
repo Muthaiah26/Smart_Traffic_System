@@ -24,6 +24,7 @@ def init_session_state():
         "sim_clock": datetime.time(8, 30),  # Default to morning rush 8:30 AM
         "sim_speed": 1,
         "rain_enabled": False,
+        "render_quality": "3D Models",
         "initialized": False,
         "latest_response": None,
         "error_message": None,

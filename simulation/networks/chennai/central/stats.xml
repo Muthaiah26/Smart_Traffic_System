@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<!-- generated on 2026-11-20T16:21:39.825311+05:30 by Eclipse SUMO sumo 1.27.1
+<!-- generated on 2026-12-13T13:00:23.487262+05:30 by Eclipse SUMO sumo 1.27.1
 <sumoConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/sumoConfiguration.xsd">
 
     <input>
@@ -15,8 +15,16 @@
         <statistic-output value="C:\Users\pandi\Downloads\Main-Projects\Smart_Traffic_System\simulation\networks\chennai\central\stats.xml"/>
     </output>
 
+    <time>
+        <step-length value="0.25"/>
+    </time>
+
     <processing>
         <ignore-route-errors value="true"/>
+        <collision.action value="warn"/>
+        <collision.mingap-factor value="0.2"/>
+        <max-num-vehicles value="2500"/>
+        <time-to-teleport value="240"/>
         <tls.actuated.jam-threshold value="30"/>
     </processing>
 
@@ -34,7 +42,7 @@
     </report>
 
     <traci_server>
-        <remote-port value="52345"/>
+        <remote-port value="62738"/>
     </traci_server>
 
     <gui_only>
@@ -45,13 +53,13 @@
 -->
 
 <statistics xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/statistic_file.xsd">
-    <performance clockBegin="2268.10" clockEnd="2270.33" clockDuration="2.23" traciDuration="0.00" realTimeFactor="2.24" vehicleUpdatesPerSecond="0.00" personUpdatesPerSecond="0.00" begin="120.00" end="125.00" duration="5.00"/>
-    <vehicles loaded="2602" inserted="1591" running="1475" waiting="25"/>
+    <performance clockBegin="501919.02" clockEnd="502069.95" clockDuration="150.93" traciDuration="0.00" realTimeFactor="0.91" vehicleUpdatesPerSecond="0.00" personUpdatesPerSecond="0.00" begin="120.00" end="256.75" duration="136.75"/>
+    <vehicles loaded="5204" inserted="2838" running="2500" waiting="506"/>
     <teleports total="0" jam="0" yield="0" wrongLane="0"/>
-    <safety collisions="0" emergencyStops="0" emergencyBraking="0"/>
+    <safety collisions="1" emergencyStops="0" emergencyBraking="234"/>
     <persons loaded="0" running="0" jammed="0"/>
     <personTeleports total="0" abortWait="0" wrongDest="0"/>
-    <vehicleTripStatistics count="15" routeLength="1030.76" speed="11.64" duration="85.07" waitingTime="8.00" timeLoss="32.17" departDelay="0.66" departDelayWaiting="-1.00" totalTravelTime="1276.00" totalDepartDelay="9.88"/>
+    <vehicleTripStatistics count="237" routeLength="1002.77" speed="9.41" duration="110.14" waitingTime="18.22" timeLoss="40.90" departDelay="0.82" departDelayWaiting="-1.00" totalTravelTime="26104.50" totalDepartDelay="194.55"/>
     <pedestrianStatistics number="0" routeLength="0.00" duration="0.00" timeLoss="0.00"/>
     <rideStatistics number="0"/>
     <transportStatistics number="0"/>
