@@ -26,6 +26,7 @@ class SimulationController:
         self.decision_data = None
         self.current_step = 0
         self._last_tl_phase = {}
+        self._tl_phase_start_time = {}
         self._last_step_wall_time = None
         self._sim_accumulator = 0.0
         self.step_length = 0.25
@@ -51,6 +52,7 @@ class SimulationController:
 
     def start(self, use_warmstart=True):
         self._last_tl_phase.clear()
+        self._tl_phase_start_time.clear()
         self._last_step_wall_time = None
         self._sim_accumulator = 0.0
         return self.traci.start(use_warmstart=use_warmstart)
@@ -125,6 +127,8 @@ class SimulationController:
                 curr_phase = traci.trafficlight.getPhase(tl_id)
                 prev_phase = self._last_tl_phase.get(tl_id, None)
                 phase_transition = (curr_phase != prev_phase)
+                if phase_transition or tl_id not in self._tl_phase_start_time:
+                    self._tl_phase_start_time[tl_id] = sim_time
 
                 if is_decision_point or phase_transition:
                     if is_decision_point:
@@ -135,12 +139,12 @@ class SimulationController:
                     ov = self.traci._manual_overrides.get(tl_id)
                     is_clearing = bool(ov and ov.get("mode") == "TRANSITION")
 
-                    next_switch = traci.trafficlight.getNextSwitch(tl_id)
-                    rem = max(0.0, next_switch - sim_time)
+                    elapsed_in_phase = max(0.0, sim_time - self._tl_phase_start_time.get(tl_id, sim_time))
+                    emergency_present = bool(getattr(self.traci, "_active_emergencies", None))
 
                     target_phase, conf, val, fallback = self.rl_controller.decide(
-                        tl_id, traci, time_in_phase=rem, rain_factor=rain_factor,
-                        emergency_present=False, is_clearing=is_clearing
+                        tl_id, traci, time_in_phase=elapsed_in_phase, rain_factor=rain_factor,
+                        emergency_present=emergency_present, is_clearing=is_clearing
                     )
 
                     self._latest_rl_info = {

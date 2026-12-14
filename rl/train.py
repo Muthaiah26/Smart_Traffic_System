@@ -139,7 +139,8 @@ def train(smoke_test=False, total_timesteps=None, n_envs=1, junction="gemini", c
     os.makedirs(LOGS_DIR, exist_ok=True)
 
     # 1. Run baseline verification before starting training
-    run_baseline_benchmarks(junction=junction)
+    baseline_junction = JUNCTIONS[0] if junction == "all" else junction
+    run_baseline_benchmarks(junction=baseline_junction)
 
     # Determine timesteps
     if smoke_test:
@@ -154,9 +155,9 @@ def train(smoke_test=False, total_timesteps=None, n_envs=1, junction="gemini", c
     print(f"[RL TRAIN] Setting up {n_envs} parallel environment(s) for junction: {junction}...")
     env_fns = [
         make_env(
-            junction=junction,
+            junction=(JUNCTIONS[i % len(JUNCTIONS)] if junction == "all" else junction),
             env_id=i,
-            randomize=(n_envs > 1 and junction == "all"),
+            randomize=(junction == "all"),
             demand=1.0,
             rain=0.0,
             incidents=False

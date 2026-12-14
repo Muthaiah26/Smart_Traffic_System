@@ -36,10 +36,10 @@ st.set_page_config(
 )
 
 init_session_state()
-inject_global_css()
 
 # Sidebar renders outside the polling fragment so control buttons stay responsive.
 render_sidebar()
+inject_global_css()
 
 
 @st.fragment(run_every="1000ms" if st.session_state.sim_status == STATUS_RUNNING else None)

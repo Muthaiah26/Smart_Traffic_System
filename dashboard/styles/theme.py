@@ -7,11 +7,18 @@ logic lives here.
 """
 
 import streamlit as st
-from dashboard.config import COLORS
+from dashboard.config import get_colors
 
 
 def inject_global_css():
-    c = COLORS
+    theme_mode = st.session_state.get("ui_theme", "dark")
+    is_light = (theme_mode == "light")
+    c = get_colors(theme_mode)
+    input_bg = "#FFFFFF" if is_light else "rgba(255,255,255,0.04)"
+    disabled_bg = "#F1F5F9" if is_light else "rgba(255,255,255,0.03)"
+    tab_bg = "rgba(15,23,42,0.04)" if is_light else "rgba(255,255,255,0.03)"
+    hover_bg = "rgba(2,132,199,0.08)" if is_light else "rgba(0,229,255,0.08)"
+    hover_shadow = "0 4px 12px rgba(2,132,199,0.15)" if is_light else "0 0 12px rgba(0,229,255,0.20)"
     st.markdown(
         f"""
         <style>
@@ -20,13 +27,23 @@ def inject_global_css():
 
         html, body, [class*="css"] {{
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            color: {c['text_primary']};
         }}
 
         .stApp {{
-            background:
-                radial-gradient(circle at 15% 0%, rgba(59,130,246,0.10) 0%, transparent 45%),
-                radial-gradient(circle at 85% 10%, rgba(139,92,246,0.10) 0%, transparent 45%),
-                linear-gradient(180deg, {c['bg_primary']} 0%, {c['bg_secondary']} 100%);
+            background: {c['app_bg']};
+            color: {c['text_primary']};
+        }}
+
+        /* Ensure Streamlit labels, markdown, and widget captions follow active theme */
+        .stApp p, .stApp label, .stApp span, .stApp div[data-testid="stWidgetLabel"] p,
+        section[data-testid="stSidebar"] p, section[data-testid="stSidebar"] label,
+        section[data-testid="stSidebar"] span {{
+            color: {c['text_primary']};
+        }}
+        .stApp [data-testid="stCaptionContainer"] p,
+        section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {{
+            color: {c['text_secondary']} !important;
         }}
 
         #MainMenu, footer, header {{visibility: hidden;}}
@@ -39,7 +56,7 @@ def inject_global_css():
         section[data-testid="stSidebar"],
         section[data-testid="stSidebar"][aria-expanded="false"],
         section[data-testid="stSidebar"][aria-expanded="true"] {{
-            background: linear-gradient(180deg, {c['bg_secondary']} 0%, {c['bg_primary']} 100%);
+            background: {c['sidebar_bg']};
             border-right: 1px solid {c['border']};
             min-width: 290px !important;
             width: 290px !important;
@@ -96,11 +113,11 @@ def inject_global_css():
 
         /* Solid Static Panel - Replaces GPU-heavy blur filters that cause blinking */
         .glass-panel {{
-            background: #111927;
-            border: 1px solid rgba(255, 255, 255, 0.09);
+            background: {c['bg_panel']};
+            border: 1px solid {c['border']};
             border-radius: 12px;
             padding: 14px 16px;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.30);
+            box-shadow: {c['card_shadow']};
             /* Strictly no backdrop-filter and no transitions to prevent re-render flickering */
         }}
 
@@ -111,8 +128,9 @@ def inject_global_css():
             justify-content: space-between;
             padding: 14px 22px;
             border-radius: 16px;
-            background: linear-gradient(120deg, rgba(0,229,255,0.08), rgba(139,92,246,0.08));
+            background: {c['header_grad']};
             border: 1px solid {c['border']};
+            box-shadow: {c['card_shadow']};
             margin-bottom: 16px;
         }}
         .app-title {{
@@ -139,7 +157,7 @@ def inject_global_css():
             font-size: 12.5px;
             font-weight: 600;
             border: 1px solid {c['border_strong']};
-            background: rgba(255,255,255,0.03);
+            background: {c['bg_subtle']};
             color: {c['text_secondary']};
         }}
         .status-dot {{
@@ -155,7 +173,7 @@ def inject_global_css():
             font-family: 'JetBrains Mono', monospace;
             font-size: 12.5px;
             color: {c['text_primary']};
-            background: rgba(255,255,255,0.04);
+            background: {c['bg_chip']};
             border: 1px solid {c['border']};
             padding: 6px 12px;
             border-radius: 8px;
@@ -175,14 +193,15 @@ def inject_global_css():
             grid-template-columns: repeat(4, minmax(0, 1fr));
         }}
         .kpi-card {{
-            background: #111927;
-            border: 1px solid rgba(255, 255, 255, 0.09);
+            background: {c['bg_panel']};
+            border: 1px solid {c['border']};
             border-left: 3px solid var(--kpi-accent, {c['accent_cyan']});
             border-radius: 10px;
             padding: 10px 12px;
             min-height: 76px;
             height: 100%;
             box-sizing: border-box;
+            box-shadow: {c['card_shadow']};
             min-width: 0;
             display: flex;
             flex-direction: column;
@@ -232,17 +251,19 @@ def inject_global_css():
 
         /* ---------- Operator Status Strip & Telemetry Containers ---------- */
         .operator-status-strip {{
-            background: #111927;
-            border: 1px solid rgba(255, 255, 255, 0.09);
+            background: {c['bg_panel']};
+            border: 1px solid {c['border']};
             border-radius: 12px;
             padding: 12px 18px;
+            box-shadow: {c['card_shadow']};
             margin-bottom: 12px;
         }}
         .signal-telemetry-container {{
-            background: #111927;
-            border: 1px solid rgba(255, 255, 255, 0.09);
+            background: {c['bg_panel']};
+            border: 1px solid {c['border']};
             border-radius: 12px;
             padding: 12px 16px;
+            box-shadow: {c['card_shadow']};
             margin-top: 12px;
         }}
 
@@ -269,11 +290,11 @@ def inject_global_css():
 
         /* ---------- AI recommendation panel (Anti-flicker / Static Container) ---------- */
         .ai-panel-container {{
-            background: #111927;
-            border: 1px solid rgba(255, 255, 255, 0.09);
+            background: {c['bg_panel']};
+            border: 1px solid {c['border']};
             border-radius: 14px;
             padding: 16px 18px;
-            box-shadow: 0 8px 32px rgba(0,0,0,0.35);
+            box-shadow: {c['shadow']};
             margin-bottom: 12px;
             /* Explicitly no backdrop-filter and no CSS transitions to prevent re-render blinking */
         }}
@@ -308,7 +329,7 @@ def inject_global_css():
             font-size: 12.5px;
             line-height: 1.55;
             color: {c['text_secondary']};
-            background: rgba(255,255,255,0.03);
+            background: {c['bg_subtle']};
             border: 1px solid {c['border']};
             border-radius: 10px;
             padding: 12px 14px;
@@ -319,7 +340,7 @@ def inject_global_css():
         div[data-testid="stButton"] > button {{
             border-radius: 9px;
             border: 1px solid {c['border_strong']};
-            background: rgba(255,255,255,0.03);
+            background: {input_bg};
             color: {c['text_primary']};
             font-weight: 600;
             font-size: 12.5px;
@@ -329,18 +350,75 @@ def inject_global_css():
         div[data-testid="stButton"] > button:hover {{
             border-color: {c['accent_cyan']};
             color: {c['accent_cyan']};
-            background: rgba(0,229,255,0.08);
-            box-shadow: 0 0 12px rgba(0,229,255,0.20);
+            background: {hover_bg};
+            box-shadow: {hover_shadow};
         }}
         div[data-testid="stButton"] > button:active {{
             transform: scale(0.98);
+        }}
+
+        /* ---------- Inputs, Selectboxes & Tabs ---------- */
+        .stApp [data-baseweb="select"] > div,
+        section[data-testid="stSidebar"] [data-baseweb="select"] > div,
+        [data-baseweb="base-input"],
+        [data-baseweb="input"],
+        [data-baseweb="input"] > div,
+        .stDateInput [data-baseweb="input"],
+        .stTimeInput [data-baseweb="select"] > div,
+        .stDateInput input,
+        .stTimeInput input {{
+            background-color: {input_bg} !important;
+            color: {c['text_primary']} !important;
+            border: 1px solid {c['border_strong']} !important;
+            border-radius: 8px !important;
+        }}
+        .stApp [data-baseweb="select"] [aria-disabled="true"],
+        section[data-testid="stSidebar"] [data-baseweb="select"] > div[aria-disabled="true"],
+        .stSelectbox [aria-disabled="true"] {{
+            background-color: {disabled_bg} !important;
+            color: {c['text_secondary']} !important;
+            border-color: {c['border']} !important;
+            opacity: 1 !important;
+        }}
+        .stApp [data-baseweb="select"] > div > div,
+        section[data-testid="stSidebar"] [data-baseweb="select"] > div > div,
+        [data-baseweb="select"] span {{
+            background-color: transparent !important;
+            color: {c['text_primary']} !important;
+        }}
+        [data-baseweb="select"] [aria-disabled="true"] span,
+        [data-baseweb="select"] [aria-disabled="true"] div {{
+            color: {c['text_secondary']} !important;
+            -webkit-text-fill-color: {c['text_secondary']} !important;
+        }}
+        [data-baseweb="select"] svg,
+        [data-baseweb="input"] svg {{
+            fill: {c['text_secondary']} !important;
+            color: {c['text_secondary']} !important;
+        }}
+        [data-baseweb="popover"],
+        [data-baseweb="popover"] ul,
+        [role="listbox"],
+        [role="option"] {{
+            background-color: {c['bg_panel']} !important;
+            color: {c['text_primary']} !important;
+        }}
+        button[data-baseweb="tab"] {{
+            background: {tab_bg} !important;
+            color: {c['text_secondary']} !important;
+            border-radius: 8px 8px 0 0 !important;
+            font-weight: 600 !important;
+        }}
+        button[data-baseweb="tab"][aria-selected="true"] {{
+            color: {c['accent_cyan']} !important;
+            border-bottom: 2px solid {c['accent_cyan']} !important;
         }}
 
         /* ---------- Custom Expander & Selectbox ---------- */
         div[data-testid="stExpander"] {{
             border: 1px solid {c['border']};
             border-radius: 10px;
-            background: {c['bg_glass']};
+            background: {c['bg_panel']};
         }}
 
         /* ---------- Misc ---------- */

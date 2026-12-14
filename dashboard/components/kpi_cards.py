@@ -8,12 +8,13 @@ so all values, units, and labels fit comfortably without awkward wrapping.
 
 import streamlit as st
 
-from dashboard.config import COLORS
+from dashboard.config import get_colors
 from dashboard.utils.formatting import fmt_number, level_color, safe_get, clean
 
 
-def _card_html(label, value, unit="", accent=None, sub=None):
-    accent = accent or COLORS["accent_cyan"]
+def _card_html(label, value, unit="", accent=None, sub=None, colors=None):
+    c = colors or get_colors()
+    accent = accent or c["accent_cyan"]
     unit_html = f'<span class="kpi-unit">{unit}</span>' if unit else ""
     sub_html = f'<div class="kpi-sub">{sub}</div>' if sub else ""
     return f"""
@@ -26,6 +27,7 @@ def _card_html(label, value, unit="", accent=None, sub=None):
 
 
 def render_kpi_cards():
+    c = get_colors(st.session_state.get("ui_theme", "dark"))
     response = st.session_state.latest_response
     metrics = safe_get(response, "metrics", {}) or {}
     decision = safe_get(response, "decision", {}) or {}
@@ -51,35 +53,40 @@ def render_kpi_cards():
         _card_html(
             "Active Vehicles",
             fmt_number(vehicle_count, 0),
-            accent=COLORS["accent_cyan"],
+            accent=c["accent_cyan"],
             sub=f"▲ +{inflow}/m &nbsp; ▼ -{outflow}/m",
+            colors=c,
         ),
         _card_html(
             "Avg Speed",
             fmt_number(avg_speed_kmh, 1),
             unit=" km/h",
-            accent=COLORS["accent_blue"],
+            accent=c["accent_blue"],
             sub=f"{avg_speed_ms:.1f} m/s flow",
+            colors=c,
         ),
         _card_html(
             "Congestion",
             congestion,
             accent=level_color(congestion, "congestion"),
             sub="AI Model Index",
+            colors=c,
         ),
         _card_html(
             "Signal Time",
             fmt_number(signal_time, 0) if signal_time is not None else "—",
             unit=" s",
-            accent=COLORS["accent_violet"],
+            accent=c["accent_violet"],
             sub=signal_mode,
+            colors=c,
         ),
         _card_html(
             "Est. Delay",
             fmt_number(delay, 1) if delay is not None else "—",
             unit=" min",
-            accent=COLORS["warning"],
+            accent=c["warning"],
             sub="Corridor wait",
+            colors=c,
         ),
     ]
 
@@ -89,27 +96,31 @@ def render_kpi_cards():
             "Stopped Ratio",
             f"{stopped_pct:.0f}",
             unit="%",
-            accent=COLORS["danger"] if stopped_pct > 35 else COLORS["warning"],
+            accent=c["danger"] if stopped_pct > 35 else c["warning"],
             sub="Queue density",
+            colors=c,
         ),
         _card_html(
             "Queue Length",
             fmt_number(stopped, 0),
-            accent=COLORS["danger"],
+            accent=c["danger"],
             sub="At Stop Bars",
+            colors=c,
         ),
         _card_html(
             "Moving Platoon",
             fmt_number(moving, 0),
-            accent=COLORS["success"],
+            accent=c["success"],
             sub="Free movement",
+            colors=c,
         ),
         _card_html(
             "Throughput",
             fmt_number(outflow, 0),
             unit="/min",
-            accent=COLORS["accent_cyan"],
+            accent=c["accent_cyan"],
             sub="Junction clear",
+            colors=c,
         ),
     ]
 

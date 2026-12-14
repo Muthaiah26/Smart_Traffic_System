@@ -44,6 +44,20 @@ def _on_network_change():
 
 def render_sidebar():
     st.sidebar.markdown(
+        '<div class="section-title">Appearance</div>', unsafe_allow_html=True
+    )
+    curr_theme = st.session_state.get("ui_theme", "dark")
+    theme_choice = st.sidebar.radio(
+        "Dashboard Theme",
+        ["🌙 Dark", "☀️ Light"],
+        index=0 if curr_theme == "dark" else 1,
+        horizontal=True,
+        key="theme_toggle_radio",
+        label_visibility="collapsed",
+    )
+    st.session_state.ui_theme = "light" if "Light" in theme_choice else "dark"
+
+    st.sidebar.markdown(
         '<div class="section-title">Network Selection</div>', unsafe_allow_html=True
     )
 

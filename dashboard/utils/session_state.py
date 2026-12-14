@@ -25,6 +25,7 @@ def init_session_state():
         "sim_speed": 1,
         "rain_enabled": False,
         "render_quality": "3D Models",
+        "ui_theme": "dark",
         "initialized": False,
         "latest_response": None,
         "error_message": None,

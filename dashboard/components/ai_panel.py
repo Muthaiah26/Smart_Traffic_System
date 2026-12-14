@@ -10,19 +10,21 @@ Engineered with zero-flicker DOM caching so only values update smoothly.
 """
 
 import streamlit as st
+from dashboard.config import get_colors
 from dashboard.utils.formatting import badge_html, fmt_number, safe_get, clean
 
 
 def render_ai_panel():
+    c = get_colors(st.session_state.get("ui_theme", "dark"))
     response = st.session_state.latest_response
     decision = safe_get(response, "decision", {}) or {}
 
     if not decision:
         st.markdown(
-            """
+            f"""
             <div class="ai-panel-container">
                 <div class="section-title" style="margin-top:0;margin-bottom:12px;">AI Recommendation</div>
-                <div style="font-size:12.5px;color:#8B98AC;padding:8px 0;">
+                <div style="font-size:12.5px;color:{c['text_secondary']};padding:8px 0;">
                     ⚡ Awaiting live simulation & signal telemetry…
                 </div>
             </div>

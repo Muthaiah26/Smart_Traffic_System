@@ -28,7 +28,7 @@ from dashboard.utils.icons import (
     classify_vehicle_type,
     get_vehicle_elevation,
 )
-from dashboard.config import TRAFFIC_LIGHT_STATE_COLORS, VEHICLE_TYPE_COLORS, COLORS
+from dashboard.config import TRAFFIC_LIGHT_STATE_COLORS, VEHICLE_TYPE_COLORS, COLORS, get_colors
 
 JUNCTION_CENTROIDS = {
     "gemini": (13.052, 80.250),
@@ -132,10 +132,11 @@ def render_map():
     }.get(scale_opt, 1.0)
     show_congest = st.session_state.get("chk_congest", True)
 
+    c = get_colors(st.session_state.get("ui_theme", "dark"))
     st.markdown(
         f'<div class="section-title" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">'
         f'<span>Live 3D Digital Twin & Traffic Infrastructure</span>'
-        f'<span style="font-size:11px; color:#8B98AC; font-weight:500; font-family:\'JetBrains Mono\',monospace;">'
+        f'<span style="font-size:11px; color:{c["text_secondary"]}; font-weight:500; font-family:\'JetBrains Mono\',monospace;">'
         f'Bearing {bearing}° • Pitch {_DEFAULT_PITCH}° • Mode: {mode_label}</span>'
         f'</div>',
         unsafe_allow_html=True,
@@ -587,23 +588,25 @@ def _build_deck(vehicles, traffic_lights, incidents=None, bearing=20, show_conge
 
     view_state = pdk.ViewState(**st.session_state["_map_view_state"])
 
+    theme_mode = st.session_state.get("ui_theme", "dark")
+    c = get_colors(theme_mode)
     tooltip = {
         "html": "<b>{type}</b> ({id})<br/>Speed: <b>{speed_kmh} km/h</b><br/>Road: <code>{road}</code>",
         "style": {
-            "backgroundColor": "#111927",
-            "color": "#E8EDF5",
+            "backgroundColor": c["bg_panel"],
+            "color": c["text_primary"],
             "fontSize": "12px",
-            "border": "1px solid rgba(255, 255, 255, 0.12)",
+            "border": f"1px solid {c['border_strong']}",
             "borderRadius": "8px",
             "padding": "7px 12px",
-            "boxShadow": "0 6px 20px rgba(0,0,0,0.45)",
+            "boxShadow": c["card_shadow"],
         },
     }
-   
+
     deck = pdk.Deck(
         layers=layers,
         initial_view_state=view_state,
-        map_style="dark",
+        map_style="light" if theme_mode == "light" else "dark",
         tooltip=tooltip,
     )
     return deck, diag
@@ -629,9 +632,10 @@ def _render_signal_summary(traffic_lights):
     Surfaces controller IDs, active phases, individual lamp colors with tooltips,
     countdown timers, and AI / MANUAL actuation indicators in a single solid container.
     """
+    c = get_colors(st.session_state.get("ui_theme", "dark"))
     if not traffic_lights:
         st.markdown(
-            '<div style="font-size:12.5px;color:#8B98AC;padding:12px 16px;background:#111927;border:1px dashed rgba(255,255,255,0.1);border-radius:8px;margin-top:10px;">'
+            f'<div style="font-size:12.5px;color:{c["text_secondary"]};padding:12px 16px;background:{c["bg_panel"]};border:1px dashed {c["border_strong"]};border-radius:8px;margin-top:10px;">'
             '🚦 Simulation stopped or waiting for signal controller data. Start simulation to observe live signal phases.'
             '</div>',
             unsafe_allow_html=True,
@@ -640,12 +644,12 @@ def _render_signal_summary(traffic_lights):
 
     # Visual legend
     legend_html = (
-        '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:16px;margin-bottom:10px;font-size:12px;color:#8B98AC;">'
+        f'<div style="display:flex;align-items:center;flex-wrap:wrap;gap:16px;margin-bottom:10px;font-size:12px;color:{c["text_secondary"]};">'
         '<span style="font-weight:600;text-transform:uppercase;letter-spacing:0.4px;">Signal State Legend:</span>'
         '<span style="display:flex;align-items:center;gap:6px;"><span class="legend-dot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#22C55E;box-shadow:0 0 8px rgba(34,197,94,0.7);"></span> <b>Green</b> (Flow)</span>'
         '<span style="display:flex;align-items:center;gap:6px;"><span class="legend-dot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#F59E0B;box-shadow:0 0 8px rgba(245,158,11,0.7);"></span> <b>Amber</b> (Clearance)</span>'
         '<span style="display:flex;align-items:center;gap:6px;"><span class="legend-dot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#EF4444;box-shadow:0 0 8px rgba(239,68,68,0.7);"></span> <b>Red</b> (Hold / Queue)</span>'
-        '<span style="margin-left:auto;font-family:\'JetBrains Mono\',monospace;font-size:11.5px;color:#00E5FF;">⚡ AI ADAPTIVE &nbsp;|&nbsp; 🎮 MANUAL OVERRIDE</span>'
+        f'<span style="margin-left:auto;font-family:\'JetBrains Mono\',monospace;font-size:11.5px;color:{c["accent_cyan"]};">⚡ AI ADAPTIVE &nbsp;|&nbsp; 🎮 MANUAL OVERRIDE</span>'
         '</div>'
     )
 
@@ -697,22 +701,22 @@ def _render_signal_summary(traffic_lights):
             )
         else:
             mode_badge = (
-                f'<span style="background:rgba(255,255,255,0.05); color:#8B98AC; padding:3px 8px; border-radius:4px; font-size:10px; font-weight:600;">'
+                f'<span style="background:{c["bg_subtle"]}; color:{c["text_secondary"]}; padding:3px 8px; border-radius:4px; font-size:10px; font-weight:600;">'
                 f'{tl_mode}</span>'
             )
 
         chips.append(
-            f'<div class="meta-chip" style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 14px;background:#111927;border:1px solid rgba(255,255,255,0.09);border-radius:8px;min-width:270px;">'
+            f'<div class="meta-chip" style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 14px;background:{c["bg_chip"]};border:1px solid {c["border"]};border-radius:8px;min-width:270px;">'
             f'<div style="display:flex;align-items:center;gap:7px;">'
             f'<span style="font-size:15px;">🚦</span>'
             f'<div>'
-            f'<div style="color:#E8EDF5;font-size:12px;font-weight:700;">{tl_id}</div>'
-            f'<div style="color:#8B98AC;font-size:11px;">Phase {phase} &nbsp;{phase_type}</div>'
+            f'<div style="color:{c["text_primary"]};font-size:12px;font-weight:700;">{tl_id}</div>'
+            f'<div style="color:{c["text_secondary"]};font-size:11px;">Phase {phase} &nbsp;{phase_type}</div>'
             f'</div>'
             f'</div>'
             f'<div style="display:flex;align-items:center;gap:9px;">'
             f'<div style="display:flex;align-items:center;">{dots}</div>'
-            f'<span style="color:#00E5FF;font-weight:700;font-family:\'JetBrains Mono\',monospace;font-size:13px;min-width:34px;text-align:right;">{remaining:.0f}s</span>'
+            f'<span style="color:{c["accent_cyan"]};font-weight:700;font-family:\'JetBrains Mono\',monospace;font-size:13px;min-width:34px;text-align:right;">{remaining:.0f}s</span>'
             f'{mode_badge}'
             f'</div>'
             f'</div>'

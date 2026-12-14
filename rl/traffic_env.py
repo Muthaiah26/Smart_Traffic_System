@@ -109,10 +109,14 @@ class SumoTrafficEnv(gym.Env):
         self.close()
 
         # Select junction
+        prev_junction = self.junction
         if options and "junction" in options:
             self.junction = options["junction"]
         elif self.randomize_junction:
             self.junction = random.choice(JUNCTIONS)
+
+        if self.junction != prev_junction or not self._cached_routes:
+            self._cached_routes = self._load_routes_for_junction(self.junction)
 
         # Environmental conditions
         if options and "demand" in options:

@@ -41,7 +41,7 @@ SCENARIOS = {
 }
 
 
-def run_episode(controller_type, junction, scenario_cfg, seed, model=None, steps=100):
+def run_episode(controller_type, junction, scenario_cfg, seed, model=None, steps=100, vec_norm=None):
     """Runs a single evaluation episode with a fixed seed and returns performance metrics."""
     env = SumoTrafficEnv(
         junction=junction,
@@ -108,7 +108,13 @@ def run_episode(controller_type, junction, scenario_cfg, seed, model=None, steps
 
             elif controller_type == "RL Agent":
                 if model is not None:
-                    action, _ = model.predict(obs, deterministic=True)
+                    eval_obs = obs
+                    if vec_norm is not None and getattr(vec_norm, "obs_rms", None) is not None:
+                        rms = vec_norm.obs_rms
+                        eps = float(getattr(vec_norm, "epsilon", 1e-8))
+                        clip_o = float(getattr(vec_norm, "clip_obs", 10.0))
+                        eval_obs = np.clip((obs - rms.mean) / np.sqrt(rms.var + eps), -clip_o, clip_o).astype(np.float32)
+                    action, _ = model.predict(eval_obs, deterministic=True)
                     action = int(action)
                     if not mask[action]:
                         action = valid_actions[0] if len(valid_actions) > 0 else 0
@@ -182,13 +188,19 @@ def evaluate(junction="gemini", num_seeds=3, steps_per_scenario=60, progress_cal
     print("  AI SMART TRAFFIC SYSTEM — BENCHMARK EVALUATION SUITE")
     print("=" * 70)
 
-    # Load RL model if available
+    # Load RL model and VecNormalize if available
     rl_model = None
+    vec_norm = None
     if os.path.exists(MODEL_PATH):
         try:
             from stable_baselines3 import PPO
             rl_model = PPO.load(MODEL_PATH)
             print(f"[EVAL] Successfully loaded trained RL model from {MODEL_PATH}")
+            if os.path.exists(VEC_NORM_PATH):
+                import pickle
+                with open(VEC_NORM_PATH, "rb") as f:
+                    vec_norm = pickle.load(f)
+                print(f"[EVAL] Loaded VecNormalize stats from {VEC_NORM_PATH}")
         except Exception as exc:
             print(f"[EVAL] Warning loading RL model: {exc}")
     else:
@@ -219,7 +231,8 @@ def evaluate(junction="gemini", num_seeds=3, steps_per_scenario=60, progress_cal
 
                 res = run_episode(
                     ctrl, junction=junction, scenario_cfg=sc_cfg,
-                    seed=seed, model=rl_model, steps=steps_per_scenario
+                    seed=seed, model=rl_model, steps=steps_per_scenario,
+                    vec_norm=vec_norm,
                 )
                 ctrl_metrics.append(res)
                 completed_episodes += 1

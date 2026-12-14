@@ -10,7 +10,7 @@ import os
 import time
 import streamlit as st
 import pandas as pd
-from dashboard.config import PROJECT_ROOT
+from dashboard.config import PROJECT_ROOT, get_colors
 
 
 def _run_benchmark_with_live_ui(junction: str, num_seeds: int, steps_per_scenario: int):
@@ -71,12 +71,13 @@ def render_benchmark_view():
     }
 
     if not os.path.exists(csv_path):
+        c = get_colors(st.session_state.get("ui_theme", "dark"))
         st.markdown(
-            """
-            <div style="background:#111927; border:1px dashed rgba(255,255,255,0.15); border-radius:12px; padding:22px; text-align:center;">
+            f"""
+            <div style="background:{c['bg_panel']}; border:1px dashed {c['border_strong']}; border-radius:12px; padding:22px; text-align:center;">
                 <div style="font-size:22px; margin-bottom:8px;">📈</div>
-                <div style="color:#E8EDF5; font-size:15px; font-weight:700;">No Benchmark Results Found Yet</div>
-                <div style="color:#8B98AC; font-size:12.5px; margin-top:6px; max-width:600px; margin-left:auto; margin-right:auto;">
+                <div style="color:{c['text_primary']}; font-size:15px; font-weight:700;">No Benchmark Results Found Yet</div>
+                <div style="color:{c['text_secondary']}; font-size:12.5px; margin-top:6px; max-width:600px; margin-left:auto; margin-right:auto;">
                     Run the comparative evaluation suite across Night, Normal, Peak, Rain, and Incident scenarios to generate comparative performance metrics.
                 </div>
             </div>
