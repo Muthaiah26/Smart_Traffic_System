@@ -57,8 +57,32 @@ def render_sidebar():
     )
     st.session_state.ui_theme = "light" if "Light" in theme_choice else "dark"
 
+    # ── 1. SIMULATION TRANSPORT CONTROLS (Pinned at top for instant access) ──
     st.sidebar.markdown(
-        '<div class="section-title">Network Selection</div>', unsafe_allow_html=True
+        '<div class="section-title">Simulation Control</div>', unsafe_allow_html=True
+    )
+    status = st.session_state.sim_status
+    start_disabled = status == STATUS_RUNNING
+    pause_disabled = status != STATUS_RUNNING
+    stop_disabled = status == STATUS_STOPPED
+    reset_disabled = status == STATUS_RUNNING
+
+    col1, col2 = st.sidebar.columns(2)
+    col3, col4 = st.sidebar.columns(2)
+
+    if col1.button("▶ Start", type="primary", use_container_width=True, disabled=start_disabled):
+        _handle_start()
+    if col2.button("⏸ Pause", use_container_width=True, disabled=pause_disabled):
+        st.session_state.sim_status = STATUS_PAUSED
+        st.rerun()
+    if col3.button("⏹ Stop", use_container_width=True, disabled=stop_disabled):
+        _handle_stop()
+    if col4.button("↺ Reset", use_container_width=True, disabled=reset_disabled):
+        _handle_reset()
+
+    # ── 2. NETWORK & SCENARIO SETUP ──
+    st.sidebar.markdown(
+        '<div class="section-title">Network & Scenario</div>', unsafe_allow_html=True
     )
 
     locked = st.session_state.sim_status != STATUS_STOPPED
@@ -66,10 +90,10 @@ def render_sidebar():
     cities = _discover_cities()
     city_index = cities.index(st.session_state.city) if st.session_state.city in cities else 0
     st.sidebar.selectbox(
-        "City", 
-        cities, 
-        index=city_index, 
-        key="city_select", 
+        "City",
+        cities,
+        index=city_index,
+        key="city_select",
         disabled=locked,
         on_change=_on_network_change
     )
@@ -79,46 +103,25 @@ def render_sidebar():
         junctions.index(st.session_state.junction) if st.session_state.junction in junctions else 0
     )
     st.sidebar.selectbox(
-        "Junction", 
-        junctions, 
-        index=junction_index, 
-        key="junction_select", 
+        "Junction",
+        junctions,
+        index=junction_index,
+        key="junction_select",
         disabled=locked,
         on_change=_on_network_change
     )
 
     if locked:
-        st.sidebar.caption("⚠️ Stop simulation to change network selection.")
+        st.sidebar.caption("⚠️ Stop simulation to change network.")
 
-    # Time-of-day Scenario Clock
-    st.sidebar.markdown(
-        '<div class="section-title">Scenario Clock & Environment</div>', unsafe_allow_html=True
-    )
-    st.sidebar.date_input("Scenario Date", key="sim_date")
-    st.sidebar.time_input("Scenario Clock", key="sim_clock")
+    clk_c1, clk_c2 = st.sidebar.columns(2)
+    clk_c1.date_input("Date", key="sim_date")
+    clk_c2.time_input("Clock", key="sim_clock")
 
-    # Weather Context
     st.sidebar.checkbox("🌧 Monsoon / Heavy Rain", key="rain_enabled", help="Reduces roadway friction and increases vehicle headway")
 
-    # 3D Visuals & Render Quality
-    st.sidebar.markdown(
-        '<div class="section-title">3D Visualization Mode</div>', unsafe_allow_html=True
-    )
-    st.sidebar.radio(
-        "Render Quality",
-        ["3D Models", "Simple Shapes"],
-        index=0 if st.session_state.get("render_quality", "3D Models") == "3D Models" else 1,
-        key="render_quality",
-        horizontal=True,
-        help="Switch between realistic low-poly 3D models (ScenegraphLayer) and lightweight volumetric extruded polygons"
-    )
-
-    # Simulation Speed Control (True Real-Time Pacing)
-    st.sidebar.markdown(
-        '<div class="section-title">Simulation Speed</div>', unsafe_allow_html=True
-    )
     speed_options = [0.5, 1.0, 2.0, 5.0]
-    speed_labels = {0.5: "0.5x (Slow-mo)", 1.0: "1x (Real-time)", 2.0: "2x", 5.0: "5x (Fast)"}
+    speed_labels = {0.5: "0.5x", 1.0: "1x", 2.0: "2x", 5.0: "5x"}
     curr_speed = float(st.session_state.get("sim_speed", 1.0))
     new_speed = st.sidebar.radio(
         "Playback Rate",
@@ -130,59 +133,19 @@ def render_sidebar():
     )
     st.session_state.sim_speed = new_speed
 
+    # ── 3. 3D VISUALIZATION & CAMERA SETTINGS ──
     st.sidebar.markdown(
-        '<div class="section-title">Simulation Control</div>', unsafe_allow_html=True
+        '<div class="section-title">3D Map & Camera</div>', unsafe_allow_html=True
     )
-
-    col1, col2 = st.sidebar.columns(2)
-    col3, col4 = st.sidebar.columns(2)
-
-    status = st.session_state.sim_status
-
-    start_disabled = status == STATUS_RUNNING
-    pause_disabled = status != STATUS_RUNNING
-    stop_disabled = status == STATUS_STOPPED
-    reset_disabled = status == STATUS_RUNNING
-
-    if col1.button("▶ Start", use_container_width=True, disabled=start_disabled):
-        _handle_start()
-
-    if col2.button("⏸ Pause", use_container_width=True, disabled=pause_disabled):
-        st.session_state.sim_status = STATUS_PAUSED
-        st.rerun()
-
-    if col3.button("⏹ Stop", use_container_width=True, disabled=stop_disabled):
-        _handle_stop()
-
-    if col4.button("↺ Reset", use_container_width=True, disabled=reset_disabled):
-        _handle_reset()
-
-    # ITS Live Interventions (Emergency Preemption & Incidents)
-    st.sidebar.markdown(
-        '<div class="section-title">Scenario Interventions</div>', unsafe_allow_html=True
-    )
-    with st.sidebar.expander("🚨 ITS Event Injection", expanded=(status == STATUS_RUNNING)):
-        int_c1, int_c2 = st.columns(2)
-        with int_c1:
-            if st.button("🚑 Ambulance", use_container_width=True, disabled=(status != STATUS_RUNNING)):
-                res = api_client.inject_emergency_vehicle("ambulance")
-                if res:
-                    st.toast("🚑 Priority Ambulance Injected! Approaching signal preemption active.")
-        with int_c2:
-            if st.button("🚒 Fire Engine", use_container_width=True, disabled=(status != STATUS_RUNNING)):
-                res = api_client.inject_emergency_vehicle("fire_engine")
-                if res:
-                    st.toast("🚒 Fire Engine Dispatched! Green wave engaged.")
-
-        if st.button("⚠️ Inject Stalled Vehicle / Incident", use_container_width=True, disabled=(status != STATUS_RUNNING)):
-            res = api_client.inject_incident(duration=90)
-            if res:
-                st.toast("⚠️ Lane Choke Incident Injected! AI Diversion advisory active.")
-
-    st.sidebar.markdown(
-        '<div class="section-title">3D Map View Controls</div>', unsafe_allow_html=True
-    )
-    with st.sidebar.expander("🎮 Camera & 3D Layer Settings", expanded=False):
+    with st.sidebar.expander("🎮 Visual & Camera Settings", expanded=False):
+        st.radio(
+            "Render Quality",
+            ["3D Models", "Simple Shapes"],
+            index=0 if st.session_state.get("render_quality", "3D Models") == "3D Models" else 1,
+            key="render_quality",
+            horizontal=True,
+            help="Switch between 3D .glb vehicle models and extruded polygons"
+        )
         current_bearing = st.session_state.get("map_bearing", 20)
         st.slider(
             "Camera Bearing",

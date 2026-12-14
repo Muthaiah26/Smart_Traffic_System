@@ -118,121 +118,117 @@ def render_operator_controls():
     if cur_selected_tl not in tl_ids:
         cur_selected_tl = tl_ids[0]
 
-    # ── OPERATOR CONTROLS (MODE SWITCHING & PHASE INTERVENTIONS) ─
-    c_left, c_right = st.columns([1.8, 1.2], gap="medium")
+    tl_dict = {tl.get("id"): tl for tl in traffic_lights}
+    active_tl = tl_dict.get(cur_selected_tl, traffic_lights[0])
+    active_mode = active_tl.get("mode", "AI ADAPTIVE")
 
-    with c_left:
-        st.caption("🎮 <b>SIGNAL MODE OVERRIDE</b> (Reversible • Safety interlocks enforced)", unsafe_allow_html=True)
-        m_col1, m_col2, m_col3, m_col4, m_col5, m_col6 = st.columns(6)
+    # ── 3-COLUMN STRUCTURED TMC COMMAND CONSOLE ───────────────────────
+    c_mode, c_phase, c_dispatch = st.columns([1.25, 1.35, 1.0], gap="medium")
 
-        with m_col1:
-            if st.button("⚡ AI Adaptive", use_container_width=True, disabled=not sim_running):
-                res = api_client.set_signal_mode(cur_selected_tl, "AI ADAPTIVE")
-                st.session_state["signal_mode"] = "AI ADAPTIVE"
-                st.toast(res.get("message", "Switched to AI ADAPTIVE mode."))
-
-        with m_col2:
-            if st.button("🧠 RL Agent", use_container_width=True, disabled=not sim_running):
-                res = api_client.set_signal_mode(cur_selected_tl, "RL_AGENT")
-                st.session_state["signal_mode"] = "RL_AGENT"
-                st.toast(res.get("message", "Switched to RL_AGENT mode."))
-
-        with m_col3:
-            if st.button("⏱ Fixed-Time", use_container_width=True, disabled=not sim_running):
-                res = api_client.set_signal_mode(cur_selected_tl, "FIXED-TIME")
-                st.session_state["signal_mode"] = "FIXED-TIME"
-                st.toast(res.get("message", "Switched to FIXED-TIME mode."))
-
-        with m_col4:
-            if st.button("🎮 Manual", use_container_width=True, disabled=not sim_running):
-                res = api_client.set_signal_mode(cur_selected_tl, "MANUAL")
-                st.session_state["signal_mode"] = "MANUAL"
-                st.toast(res.get("message", "Switched to MANUAL mode (120s auto-expiry active)."))
-
-        with m_col5:
-            if st.button("⚠️ Flashing", use_container_width=True, disabled=not sim_running):
-                res = api_client.set_signal_mode(cur_selected_tl, "FLASHING AMBER")
-                st.session_state["signal_mode"] = "FLASHING AMBER"
-                st.toast(res.get("message", "Caution: Flashing amber active."))
-
-        with m_col6:
-            if st.button("🛑 All-Red", use_container_width=True, disabled=not sim_running):
-                res = api_client.set_signal_mode(cur_selected_tl, "ALL-RED")
-                st.session_state["signal_mode"] = "ALL-RED"
-                st.toast(res.get("message", "Emergency: All-Red Hold engaged."))
-
-        st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
-        st.caption("⏱ <b>PHASE MODULATION & FORCING</b> (Safety Bounds: Min 15s, Max 90s, Amber 4s, All-Red 2s)", unsafe_allow_html=True)
-
-        p_col1, p_col2, p_col3, p_col4 = st.columns([1, 1, 1, 1])
-        with p_col1:
-            if st.button("➕ Extend Green (+5s)", use_container_width=True, disabled=not sim_running):
-                res = api_client.extend_green(cur_selected_tl, 5.0)
-                if res.get("success"):
-                    st.toast(f"✅ Green extended: {res.get('message')}")
-                else:
-                    st.warning(res.get("message"))
-
-        with p_col2:
-            if st.button("➖ Shorten Green (-5s)", use_container_width=True, disabled=not sim_running):
-                res = api_client.extend_green(cur_selected_tl, -5.0)
-                if res.get("success"):
-                    st.toast(f"✅ Green adjusted: {res.get('message')}")
-                else:
-                    st.warning(res.get("message"))
-
-        with p_col3:
-            target_phase_select = st.selectbox(
-                "Force Phase",
-                options=[0, 1, 2, 3],
-                format_func=lambda p: f"Phase {p}",
-                label_visibility="collapsed",
-                key="force_phase_select",
+    with c_mode:
+        with st.container(border=True):
+            st.markdown(
+                f'<div class="operator-card-header"><span>🎮 Controller & Signal Mode</span>'
+                f'<span style="font-family:\'JetBrains Mono\',monospace;">{cur_selected_tl}</span></div>',
+                unsafe_allow_html=True,
             )
-            if st.button("▶ Force Phase Now", use_container_width=True, disabled=not sim_running):
-                res = api_client.force_phase(cur_selected_tl, target_phase_select)
-                if res.get("success"):
-                    st.toast(f"🛡 {res.get('message')}")
-                else:
-                    st.warning(res.get("message"))
+            selected = st.selectbox(
+                "Target Signal Controller",
+                tl_ids,
+                index=tl_ids.index(cur_selected_tl) if cur_selected_tl in tl_ids else 0,
+                key="operator_tl_selector",
+                label_visibility="collapsed",
+            )
+            st.session_state["operator_selected_tl"] = selected
 
-        with p_col4:
-            if st.button("↩ Release to AI", use_container_width=True, disabled=not sim_running):
-                res = api_client.release_control(cur_selected_tl)
-                st.session_state["signal_mode"] = "AI ADAPTIVE"
-                st.toast(res.get("message", "Control released back to AI."))
+            r1_c1, r1_c2, r1_c3 = st.columns(3)
+            r2_c1, r2_c2, r2_c3 = st.columns(3)
 
-    with c_right:
-        st.caption("🚨 <b>EMERGENCY CORRIDOR & INCIDENT MANAGEMENT</b>", unsafe_allow_html=True)
+            modes_grid = [
+                (r1_c1, "⚡ AI Adaptive", "AI ADAPTIVE", "Switched to AI ADAPTIVE mode."),
+                (r1_c2, "🧠 RL Agent", "RL_AGENT", "Switched to RL_AGENT mode."),
+                (r1_c3, "⏱ Fixed-Time", "FIXED-TIME", "Switched to FIXED-TIME mode."),
+                (r2_c1, "🎮 Manual", "MANUAL", "Switched to MANUAL mode (120s auto-expiry)."),
+                (r2_c2, "⚠️ Flashing", "FLASHING AMBER", "Caution: Flashing amber active."),
+                (r2_c3, "🛑 All-Red", "ALL-RED", "Emergency: All-Red Hold engaged."),
+            ]
+            for col_slot, btn_label, mode_key, toast_msg in modes_grid:
+                btn_type = "primary" if active_mode == mode_key else "secondary"
+                if col_slot.button(btn_label, type=btn_type, use_container_width=True, disabled=not sim_running):
+                    api_client.set_signal_mode(selected, mode_key)
+                    st.session_state["signal_mode"] = mode_key
+                    st.toast(toast_msg)
 
-        e_col1, e_col2 = st.columns(2)
-        with e_col1:
+    with c_phase:
+        with st.container(border=True):
+            st.markdown(
+                '<div class="operator-card-header"><span>⏱ Phase Timing & Safety Interlocks</span>'
+                '<span>INTERLOCKED</span></div>',
+                unsafe_allow_html=True,
+            )
+            p_r1_c1, p_r1_c2 = st.columns(2)
+            with p_r1_c1:
+                if st.button("➕ Extend Green (+5s)", use_container_width=True, disabled=not sim_running):
+                    res = api_client.extend_green(selected, 5.0)
+                    st.toast(f"✅ {res.get('message')}") if res.get("success") else st.warning(res.get("message"))
+            with p_r1_c2:
+                if st.button("➖ Shorten Green (-5s)", use_container_width=True, disabled=not sim_running):
+                    res = api_client.extend_green(selected, -5.0)
+                    st.toast(f"✅ {res.get('message')}") if res.get("success") else st.warning(res.get("message"))
+
+            p_r2_c1, p_r2_c2, p_r2_c3 = st.columns([1.0, 1.1, 1.0])
+            with p_r2_c1:
+                target_phase_select = st.selectbox(
+                    "Force Phase",
+                    options=[0, 1, 2, 3],
+                    format_func=lambda p: f"Phase {p}",
+                    label_visibility="collapsed",
+                    key="force_phase_select",
+                )
+            with p_r2_c2:
+                if st.button("▶ Force Phase", use_container_width=True, disabled=not sim_running):
+                    res = api_client.force_phase(selected, target_phase_select)
+                    st.toast(f"🛡 {res.get('message')}") if res.get("success") else st.warning(res.get("message"))
+            with p_r2_c3:
+                if st.button("↩ Release AI", use_container_width=True, disabled=not sim_running):
+                    res = api_client.release_control(selected)
+                    st.session_state["signal_mode"] = "AI ADAPTIVE"
+                    st.toast(res.get("message", "Control released back to AI."))
+
+            st.markdown(
+                '<div class="safety-pill">Bounds: Min 15s • Max 90s • Amber 4s • All-Red 2s • Expiry 120s</div>',
+                unsafe_allow_html=True,
+            )
+
+    with c_dispatch:
+        with st.container(border=True):
+            st.markdown(
+                '<div class="operator-card-header"><span>🚨 Emergency & Incidents</span>'
+                f'<span>{len(incidents)} ACTIVE</span></div>',
+                unsafe_allow_html=True,
+            )
+            d_r1_c1, d_r1_c2 = st.columns(2)
+            with d_r1_c1:
+                if st.button("🚑 Ambulance", use_container_width=True, disabled=not sim_running):
+                    if api_client.inject_emergency_vehicle("ambulance"):
+                        st.toast("🚑 Priority Ambulance dispatched!")
+            with d_r1_c2:
+                if st.button("🚒 Fire Engine", use_container_width=True, disabled=not sim_running):
+                    if api_client.inject_emergency_vehicle("fire_engine"):
+                        st.toast("🚒 Fire Engine dispatched!")
+
             if st.button("🚨 Emergency Green Wave", use_container_width=True, disabled=not sim_running):
-                res = api_client.trigger_preemption(cur_selected_tl)
-                if res.get("success"):
-                    st.toast(f"🚨 Preemption engaged: {res.get('message')}")
-                else:
-                    st.warning(res.get("message"))
+                res = api_client.trigger_preemption(selected)
+                st.toast(f"🚨 {res.get('message')}") if res.get("success") else st.warning(res.get("message"))
 
-        with e_col2:
             if incidents:
-                if st.button("✅ Clear Roadway Incident", use_container_width=True, disabled=not sim_running):
+                if st.button("✅ Clear Roadway Incident", type="primary", use_container_width=True, disabled=not sim_running):
                     res = api_client.clear_incident()
                     st.toast(res.get("message", "Incident cleared."))
             else:
                 if st.button("⚠️ Inject Stalled Vehicle", use_container_width=True, disabled=not sim_running):
-                    res = api_client.inject_incident(duration=90)
+                    api_client.inject_incident(duration=90)
                     st.toast("⚠️ Lane choke injected! AI diversion advisory engaged.")
-
-        # Controller selector dropdown
-        st.markdown("<div style='height:4px;'></div>", unsafe_allow_html=True)
-        selected = st.selectbox(
-            "Select Controller to Inspect",
-            tl_ids,
-            index=tl_ids.index(cur_selected_tl) if cur_selected_tl in tl_ids else 0,
-            key="operator_tl_selector"
-        )
-        st.session_state["operator_selected_tl"] = selected
 
     # ── OPERATOR AUDIT TRAIL ──────────────────────────────────────
     with st.expander("📋 TMC Command Audit Trail & Interlock Event Log", expanded=False):

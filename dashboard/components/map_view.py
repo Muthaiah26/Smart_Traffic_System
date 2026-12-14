@@ -70,10 +70,9 @@ MODEL_SCALES = {
     "default": 1.10,
 }
 
-# Embed the .glb files directly in the layer spec (base64 data-URI). This removes every
-# dependency on Streamlit static serving (enableStaticServing, baseUrlPath, CORS, wrong
-# folder) which is the usual reason ScenegraphLayer silently renders nothing.
-EMBED_MODELS = True
+# Serve .glb files via Streamlit static serving (/app/static/models/*.glb) so the
+# browser caches them once instead of re-parsing ~1.8 MB of base64 JSON every frame.
+EMBED_MODELS = False
 _MAX_EMBED_BYTES = 400_000
 _MODEL_SRC_CACHE = {}
 
@@ -254,7 +253,7 @@ def _build_deck(vehicles, traffic_lights, incidents=None, bearing=20, show_conge
         # Calibrated Deck.gl yaw rotates model along road heading:
         yaw = (540.0 - heading) % 360.0
         v_by_type.setdefault(vtype, []).append({
-            "position": [round(lon, 6), round(lat, 6), 0.0],
+            "position": [round(lon, 6), round(lat, 6), 0.15],
             "orientation": [0.0, round(yaw, 1), 90.0],
             "color": _vehicle_color(vtype),
             "id": vid,

@@ -19,6 +19,8 @@ def inject_global_css():
     tab_bg = "rgba(15,23,42,0.04)" if is_light else "rgba(255,255,255,0.03)"
     hover_bg = "rgba(2,132,199,0.08)" if is_light else "rgba(0,229,255,0.08)"
     hover_shadow = "0 4px 12px rgba(2,132,199,0.15)" if is_light else "0 0 12px rgba(0,229,255,0.20)"
+    pulse_ring = "rgba(2,132,199,0.35)" if is_light else "rgba(0,229,255,0.42)"
+    pulse_glow = "rgba(37,99,235,0.25)" if is_light else "rgba(0,229,255,0.35)"
     st.markdown(
         f"""
         <style>
@@ -258,6 +260,44 @@ def inject_global_css():
             box-shadow: {c['card_shadow']};
             margin-bottom: 12px;
         }}
+        .operator-card-header {{
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.7px;
+            text-transform: uppercase;
+            color: {c['text_secondary']};
+            padding-bottom: 8px;
+            margin-bottom: 10px;
+            border-bottom: 1px solid {c['border']};
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }}
+        .safety-pill {{
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10.5px;
+            color: {c['text_secondary']};
+            background: {c['bg_subtle']};
+            border: 1px solid {c['border']};
+            border-radius: 6px;
+            padding: 6px 10px;
+            margin-top: 8px;
+            text-align: center;
+        }}
+        .rl-meter-track {{
+            width: 100%;
+            height: 6px;
+            background: {c['bg_subtle']};
+            border: 1px solid {c['border']};
+            border-radius: 999px;
+            overflow: hidden;
+            margin-top: 6px;
+        }}
+        .rl-meter-fill {{
+            height: 100%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, {c['accent_blue']}, {c['accent_cyan']});
+        }}
         .signal-telemetry-container {{
             background: {c['bg_panel']};
             border: 1px solid {c['border']};
@@ -336,8 +376,21 @@ def inject_global_css():
             margin-top: 10px;
         }}
 
-        /* ---------- Buttons & Interactive Controls ---------- */
-        div[data-testid="stButton"] > button {{
+        /* ---------- Buttons & Interactive Controls (Tactile Click Feedback) ---------- */
+        @keyframes btnClickPulse {{
+            0% {{
+                box-shadow: 0 0 0 0 {pulse_ring}, 0 0 0 0 {pulse_glow};
+            }}
+            60% {{
+                box-shadow: 0 0 0 6px rgba(0, 229, 255, 0), 0 0 16px 2px {pulse_glow};
+            }}
+            100% {{
+                box-shadow: 0 0 0 0 rgba(0, 229, 255, 0), 0 0 0 0 rgba(0, 229, 255, 0);
+            }}
+        }}
+        div[data-testid="stButton"] > button,
+        div[data-testid="stDownloadButton"] > button,
+        div[data-testid="stFormSubmitButton"] > button {{
             border-radius: 9px;
             border: 1px solid {c['border_strong']};
             background: {input_bg};
@@ -345,16 +398,75 @@ def inject_global_css():
             font-weight: 600;
             font-size: 12.5px;
             padding: 5px 12px;
-            transition: all 0.18s ease;
+            cursor: pointer;
+            position: relative;
+            transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1),
+                        background-color 0.15s ease,
+                        border-color 0.15s ease,
+                        box-shadow 0.18s ease !important;
         }}
-        div[data-testid="stButton"] > button:hover {{
+        div[data-testid="stButton"] > button:hover:not(:disabled),
+        div[data-testid="stDownloadButton"] > button:hover:not(:disabled),
+        div[data-testid="stFormSubmitButton"] > button:hover:not(:disabled) {{
             border-color: {c['accent_cyan']};
             color: {c['accent_cyan']};
             background: {hover_bg};
+            transform: translateY(-1px);
             box-shadow: {hover_shadow};
         }}
-        div[data-testid="stButton"] > button:active {{
-            transform: scale(0.98);
+        div[data-testid="stButton"] > button:active:not(:disabled),
+        div[data-testid="stDownloadButton"] > button:active:not(:disabled),
+        div[data-testid="stFormSubmitButton"] > button:active:not(:disabled) {{
+            transform: scale(0.93) translateY(1px) !important;
+            border-color: {c['accent_cyan']} !important;
+            background: {hover_bg} !important;
+            box-shadow: 0 0 0 4px {pulse_ring}, 0 0 16px {pulse_glow} !important;
+        }}
+        div[data-testid="stButton"] > button:focus:not(:disabled),
+        div[data-testid="stDownloadButton"] > button:focus:not(:disabled),
+        div[data-testid="stFormSubmitButton"] > button:focus:not(:disabled) {{
+            outline: none !important;
+            border-color: {c['accent_cyan']} !important;
+            animation: btnClickPulse 0.45s ease-out !important;
+        }}
+        div[data-testid="stButton"] > button[kind="primary"] {{
+            background: linear-gradient(135deg, {c['accent_blue']}, {c['accent_cyan']}) !important;
+            color: #FFFFFF !important;
+            border: none !important;
+            font-weight: 700 !important;
+            box-shadow: 0 4px 14px rgba(37, 99, 235, 0.28) !important;
+        }}
+        div[data-testid="stButton"] > button[kind="primary"]:hover:not(:disabled) {{
+            opacity: 0.95;
+            color: #FFFFFF !important;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(37, 99, 235, 0.42) !important;
+        }}
+        div[data-testid="stButton"] > button[kind="primary"]:active:not(:disabled) {{
+            transform: scale(0.93) translateY(1px) !important;
+            box-shadow: 0 0 0 4px {pulse_ring}, 0 4px 20px {pulse_glow} !important;
+        }}
+
+        /* ---------- Segmented Radio Pills ---------- */
+        div[data-testid="stRadio"] > div[role="radiogroup"] {{
+            gap: 6px;
+        }}
+        div[data-testid="stRadio"] > div[role="radiogroup"] label {{
+            background: {c['bg_subtle']};
+            border: 1px solid {c['border']};
+            border-radius: 8px;
+            padding: 4px 10px;
+            margin-right: 0 !important;
+            cursor: pointer;
+            transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease !important;
+        }}
+        div[data-testid="stRadio"] > div[role="radiogroup"] label:hover {{
+            border-color: {c['accent_cyan']};
+            transform: translateY(-1px);
+        }}
+        div[data-testid="stRadio"] > div[role="radiogroup"] label:active {{
+            transform: scale(0.94) !important;
+            box-shadow: 0 0 0 3px {pulse_ring} !important;
         }}
 
         /* ---------- Inputs, Selectboxes & Tabs ---------- */

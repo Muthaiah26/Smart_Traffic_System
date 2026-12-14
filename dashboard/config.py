@@ -22,7 +22,7 @@ NETWORKS_DIR = os.path.join(SIMULATION_DIR, "networks")
 # Live polling
 # ---------------------------------------------------------------------
 
-POLL_INTERVAL_MS = 250          # Smooth live 4-10 FPS update loop
+POLL_INTERVAL_MS = 200          # Smooth 5 Hz live polling + 60 FPS GPU interpolation
 MAX_SIMULATION_STEPS = 100000   # Continuous digital twin run
 MAX_HISTORY_POINTS = 300        # Rolling window kept for the live charts
 

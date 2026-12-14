@@ -453,6 +453,13 @@ class TraciController:
                         continue
 
                 self._signal_geometry[tl_id] = heads
+                for h in heads:
+                    lid = h.get("lane_id")
+                    if lid:
+                        try:
+                            traci.lane.subscribe(lid, [tc.LAST_STEP_VEHICLE_HALTING_NUMBER, tc.LAST_STEP_MEAN_SPEED])
+                        except Exception:
+                            pass
             print(f"[TraciController] Cached 3D geometry for {len(self._signal_geometry)} traffic lights.")
         except Exception as exc:
             print(f"[TraciController] Error building signal geometry: {exc}")
@@ -766,6 +773,10 @@ class TraciController:
         """
         lights = []
         sim_time = traci.simulation.getTime()
+        try:
+            lane_subs = traci.lane.getAllSubscriptionResults() or {}
+        except Exception:
+            lane_subs = {}
 
         for light in traci.trafficlight.getIDList():
             try:
@@ -799,14 +810,19 @@ class TraciController:
                     else:
                         active_color = "off"
 
-                    # Real-time approach lane queue & flow metrics
-                    queue_len = 0
-                    lane_spd = 0.0
-                    try:
-                        queue_len = traci.lane.getLastStepHaltingNumber(lane_id)
-                        lane_spd = round(traci.lane.getLastStepMeanSpeed(lane_id) * 3.6, 1)
-                    except Exception:
-                        pass
+                    # Real-time approach lane queue & flow metrics (from single batch subscription)
+                    lane_data = lane_subs.get(lane_id)
+                    if lane_data is not None:
+                        queue_len = int(lane_data.get(tc.LAST_STEP_VEHICLE_HALTING_NUMBER, 0))
+                        lane_spd = round(float(lane_data.get(tc.LAST_STEP_MEAN_SPEED, 0.0)) * 3.6, 1)
+                    else:
+                        queue_len = 0
+                        lane_spd = 0.0
+                        try:
+                            queue_len = traci.lane.getLastStepHaltingNumber(lane_id)
+                            lane_spd = round(traci.lane.getLastStepMeanSpeed(lane_id) * 3.6, 1)
+                        except Exception:
+                            pass
 
                     congestion = "QUEUED" if queue_len >= 3 or (lane_spd < 4.0 and queue_len > 0) else ("DENSE" if queue_len > 0 or lane_spd < 15.0 else "FREE FLOW")
 
